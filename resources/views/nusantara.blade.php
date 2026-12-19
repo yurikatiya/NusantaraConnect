@@ -47,8 +47,7 @@
         .tabs { display: flex; border-bottom: 1px solid var(--line); }
         .tab { flex: 1; border: 0; background: transparent; padding: 15px; color: var(--muted); font-weight: 700; }
         .tab.active { color: var(--text); box-shadow: inset 0 -3px var(--brand); }
-        .profile-tabs { display: none; }
-        .profile-tabs.show { display: flex; }
+        .profile-tabs { display: flex; margin-top: 14px; }
         .composer { display: flex; gap: 12px; padding: 18px 22px; border-bottom: 8px solid var(--bg); }
         .composer-body { flex: 1; }
         .composer textarea { width: 100%; min-height: 64px; resize: none; border: 0; outline: 0; padding: 8px 0; font-size: 18px; }
@@ -179,11 +178,6 @@
     <main class="main">
         <header class="topbar"><h1 id="pageTitle">Beranda</h1><button class="ghost" id="authButton">Masuk</button></header>
         <div class="tabs" id="genericTabs"><button class="tab active" id="forYouTab">Untuk Anda</button><button class="tab" id="followingTab">Mengikuti</button></div>
-        <div class="tabs profile-tabs" id="profileTabs">
-            <button class="tab active" data-profile-tab="posts">Postingan</button>
-            <button class="tab" data-profile-tab="replies">Balasan</button>
-            <button class="tab" data-profile-tab="reposts">Postingan Ulang</button>
-        </div>
         <section id="feed"><div class="empty">Memuat cerita Nusantara...</div></section>
     </main>
 
@@ -303,6 +297,11 @@
                     <p>${escapeHtml(user.bio || '')}</p>
                     <small>${user.stats.followers_count} pengikut · ${user.stats.following_count} mengikuti</small>
                     ${state.user?.username === user.username ? '<br><button class="primary" data-edit-profile style="margin-top:12px">Edit Profil</button>' : ''}
+                    <div class="tabs profile-tabs">
+                        <button class="tab active" data-profile-tab="posts">Postingan</button>
+                        <button class="tab" data-profile-tab="replies">Balasan</button>
+                        <button class="tab" data-profile-tab="reposts">Postingan Ulang</button>
+                    </div>
                 </div>
             </div>`;
     }
@@ -343,7 +342,6 @@
             state.searchPage = false;
             $('#pageTitle').textContent = 'Profil';
             $('#genericTabs').style.display = 'none';
-            $('#profileTabs').classList.add('show');
             renderProfileTab('posts');
         } catch (error) {
             notify(error.message);
@@ -703,11 +701,13 @@
         const followButton = event.target.closest('.follow-btn');
         const editProfileButton = event.target.closest('[data-edit-profile]');
         const repostButton = event.target.closest('.repost-action');
+        const profileTabButton = event.target.closest('[data-profile-tab]');
         if (comment) openComments(comment.dataset.id);
         if (like) toggleLike(like.dataset.id);
         if (followButton) follow(followButton.dataset.user);
         if (editProfileButton) openEditProfile();
         if (repostButton) repostPost(repostButton.dataset.id);
+        if (profileTabButton) renderProfileTab(profileTabButton.dataset.profileTab);
     });
     $('#suggestions').addEventListener('click', event => {
         const button = event.target.closest('.follow-btn');
@@ -729,7 +729,6 @@
             state.searchPage = false;
             $('#pageTitle').textContent = 'Beranda';
             $('#genericTabs').style.display = 'flex';
-            $('#profileTabs').classList.remove('show');
             $('#forYouTab').classList.add('active');
             $('#followingTab').classList.remove('active');
             loadPosts('/posts');
@@ -738,7 +737,6 @@
             state.searchPage = true;
             $('#pageTitle').textContent = 'Pencarian';
             $('#genericTabs').style.display = 'none';
-            $('#profileTabs').classList.remove('show');
             $('#forYouTab').classList.remove('active');
             $('#followingTab').classList.remove('active');
             feed.innerHTML = `
@@ -764,10 +762,6 @@
             loadProfilePage();
         }
     }));
-    $('#profileTabs').addEventListener('click', event => {
-        const button = event.target.closest('[data-profile-tab]');
-        if (button) renderProfileTab(button.dataset.profileTab);
-    });
     $('#forYouTab').addEventListener('click', () => {
         $('#forYouTab').classList.add('active');
         $('#followingTab').classList.remove('active');
