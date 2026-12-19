@@ -44,6 +44,10 @@ class MongoIndexes extends Command
             ['created_at' => -1, '_id' => -1],
             ['name' => 'global_timeline']
         );
+        $database->selectCollection('posts')->createIndex(
+            ['location' => '2dsphere'],
+            ['name' => 'post_location']
+        );
 
         $database->selectCollection('follows')->createIndex(
             ['follower_id' => 1, 'following_id' => 1],
@@ -71,6 +75,13 @@ class MongoIndexes extends Command
         $database->selectCollection('notifications')->createIndex(
             ['recipient_id' => 1, 'created_at' => -1],
             ['name' => 'recipient_notifications']
+        );
+        $database->selectCollection('notifications')->createIndex(
+            ['expire_at' => 1],
+            [
+                'expireAfterSeconds' => 0,
+                'name' => 'notification_ttl_30_days',
+            ]
         );
 
         $this->components->info('MongoDB indexes berhasil dibuat.');

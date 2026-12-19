@@ -77,6 +77,18 @@ Author disimpan sebagai snapshot kecil untuk menghindari join saat membaca feed.
   "text": "string",
   "media": ["url"],
   "hashtags": ["tag"],
+  "location": {
+    "type": "Point",
+    "coordinates": [106.816, -6.200]
+  },
+  "latest_comments": [
+    {
+      "_id": "ObjectId",
+      "author": { "username": "string" },
+      "text": "string",
+      "created_at": "UTCDateTime"
+    }
+  ],
   "counters": {
     "likes": 0,
     "comments": 0
@@ -85,25 +97,46 @@ Author disimpan sebagai snapshot kecil untuk menghindari join saat membaca feed.
 }
 ```
 
-### Koleksi relasional
+### Lima collection utama
 
-- `follows`: `follower_id`, `following_id`
-- `likes`: `post_id`, `user_id`
-- `comments`: `post_id`, `author_id`, author snapshot, `text`
-- `notifications`: `recipient_id`, actor snapshot, `type`, `target_id`
+- `users`: profil dan statistik akun
+- `posts`: konten, lokasi GeoJSON, counter, dan 3 komentar terbaru
+- `comments`: seluruh riwayat komentar
+- `follows`: relasi follower/following
+- `notifications`: riwayat notifikasi dengan tanggal kedaluwarsa
 
-`follows` dan `likes` memakai indeks unik compound agar aksi duplikat tidak menghasilkan dua relasi. Counter pada `posts` dan `users` diubah dengan operasi atomik MongoDB.
+`latest_comments` menggunakan embedding karena halaman beranda membutuhkan komentar terbaru tanpa query tambahan. Semua riwayat tetap disimpan di `comments` untuk audit dan melihat komentar lama. `follows` dipisah agar dokumen `users` tidak membengkak pada akun dengan jutaan pengikut. `notifications` dipisah karena bersifat historis dan memiliki TTL. Counter pada `posts` dan `users` diubah dengan operasi atomik MongoDB.
+
+`likes` tetap tersedia sebagai collection pendukung untuk memastikan satu user hanya menyukai satu post satu kali.
 
 ## Indeks
 
 Perintah `php artisan mongo:indexes` membuat:
 
 - `users`: username unik, email unik, token hash, text search
-- `posts`: timeline author, timeline hashtag, timeline global
+- `posts`: timeline author, timeline hashtag, timeline global, lokasi 2dsphere
 - `follows`: pasangan follow unik dan daftar follower
 - `likes`: pasangan like unik dan daftar like user
 - `comments`: komentar per post
-- `notifications`: notifikasi per penerima
+- `notifications`: notifikasi per penerima dan TTL 30 hari
+
+## Data Simulasi
+
+Script Node.js mengisi database dengan data dummy:
+
+```powershell
+npm run seed
+```
+
+Data yang dibuat:
+
+- 20 pengguna
+- 50 unggahan
+- 150 komentar
+- 100 relasi follow
+- 100 notifikasi
+
+Password simulasi untuk semua user adalah `password123`. Setiap post memiliki 3 komentar terbaru pada `latest_comments`, sedangkan seluruh 150 komentar tetap tersedia di collection `comments`.
 
 ## Endpoint API
 

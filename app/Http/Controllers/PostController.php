@@ -11,6 +11,8 @@ use App\Support\ApiResources;
 use App\Support\MongoIds;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use MongoDB\BSON\UTCDateTime;
 use MongoDB\Driver\Exception\BulkWriteException;
 
 class PostController extends Controller
@@ -47,6 +49,9 @@ class PostController extends Controller
             'media.*' => ['url', 'max:2048'],
             'hashtags' => ['nullable', 'array', 'max:10'],
             'hashtags.*' => ['string', 'regex:/^[A-Za-z0-9_]{1,30}$/'],
+            'location' => ['nullable', 'array'],
+            'location.latitude' => ['required_with:location', 'numeric', 'between:-90,90'],
+            'location.longitude' => ['required_with:location', 'numeric', 'between:-180,180'],
         ]);
 
         $user = $request->attributes->get('auth_user');
@@ -64,6 +69,16 @@ class PostController extends Controller
             'text' => $text,
             'media' => $data['media'] ?? [],
             'hashtags' => $hashtags,
+            'location' => isset($data['location'])
+                ? [
+                    'type' => 'Point',
+                    'coordinates' => [
+                        (float) $data['location']['longitude'],
+                        (float) $data['location']['latitude'],
+                    ],
+                ]
+                : null,
+            'latest_comments' => [],
             'counters' => [
                 'likes' => 0,
                 'comments' => 0,
@@ -185,7 +200,25 @@ class PostController extends Controller
             'text' => trim($data['text']),
         ]);
 
-        Post::where('_id', $post->_id)->increment('counters.comments');
+        $embeddedComment = [
+            '_id' => $comment->_id,
+            'author' => $comment->author,
+            'text' => $comment->text,
+            'created_at' => new UTCDateTime($comment->created_at),
+        ];
+
+        DB::connection('mongodb')->getMongoDB()->selectCollection('posts')->updateOne(
+            ['_id' => $post->_id],
+            [
+                '$push' => [
+                    'latest_comments' => [
+                        '$each' => [$embeddedComment],
+                        '$slice' => -3,
+                    ],
+                ],
+                '$inc' => ['counters.comments' => 1],
+            ]
+        );
 
         if (! MongoIds::equals($post->author_id, $user->_id)) {
             $this->notify($post, $user, 'comment');

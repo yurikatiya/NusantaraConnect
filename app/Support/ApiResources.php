@@ -6,6 +6,7 @@ use App\Models\Comment;
 use App\Models\Notification;
 use App\Models\Post;
 use App\Models\User;
+use MongoDB\BSON\UTCDateTime;
 
 final class ApiResources
 {
@@ -34,6 +35,10 @@ final class ApiResources
             'text' => $post->text,
             'media' => $post->media ?? [],
             'hashtags' => $post->hashtags ?? [],
+            'location' => $post->location ?? null,
+            'latest_comments' => collect($post->latest_comments ?? [])
+                ->map(fn (array $comment) => self::embeddedComment($comment))
+                ->all(),
             'counters' => $post->counters ?? [
                 'likes' => 0,
                 'comments' => 0,
@@ -71,6 +76,20 @@ final class ApiResources
 
     private static function iso(mixed $value): ?string
     {
+        if ($value instanceof UTCDateTime) {
+            return $value->toDateTime()->format(DATE_ATOM);
+        }
+
         return $value?->toIso8601String();
+    }
+
+    private static function embeddedComment(array $comment): array
+    {
+        return [
+            'id' => (string) ($comment['_id'] ?? ''),
+            'author' => $comment['author'] ?? [],
+            'text' => $comment['text'] ?? '',
+            'created_at' => self::iso($comment['created_at'] ?? null),
+        ];
     }
 }
