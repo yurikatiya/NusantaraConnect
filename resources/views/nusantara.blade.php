@@ -83,7 +83,7 @@
         .follow-btn { border: 1px solid var(--brand); border-radius: 999px; padding: 7px 12px; color: var(--brand-dark); background: white; font-weight: 700; }
         .modal-backdrop { position: fixed; z-index: 50; inset: 0; display: none; place-items: center; padding: 20px; background: rgba(10,20,30,.48); backdrop-filter: blur(4px); }
         .modal-backdrop.open { display: grid; }
-        .modal { width: min(430px, 100%); padding: 26px; border-radius: 22px; background: white; box-shadow: 0 30px 80px rgba(0,0,0,.25); }
+        .modal { width: min(430px, 100%); max-height: calc(100vh - 40px); overflow-y: auto; padding: 26px; border-radius: 22px; background: white; box-shadow: 0 30px 80px rgba(0,0,0,.25); }
         .modal h2 { margin: 0 0 7px; }
         .modal p { color: var(--muted); margin-top: 0; }
         .field { display: grid; gap: 6px; margin-top: 13px; }
@@ -91,6 +91,11 @@
         .field input, .field textarea { width: 100%; border: 1px solid var(--line); border-radius: 12px; padding: 12px; outline: 0; }
         .field input:focus, .field textarea:focus { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(0,0,0,.10); }
         .modal-actions { display: flex; gap: 10px; margin-top: 18px; }
+        .profile-avatar-row { display: flex; align-items: center; gap: 14px; margin: 16px 0; }
+        .profile-avatar-preview { width: 76px; height: 76px; border-radius: 50%; object-fit: cover; background: #ededed; }
+        .profile-avatar-row label { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 999px; padding: 9px 14px; cursor: pointer; font-weight: 700; }
+        .profile-avatar-row input { display: none; }
+        .profile-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
         .ghost { border: 1px solid var(--line); border-radius: 999px; padding: 10px 16px; background: white; }
         .drawer { position: fixed; z-index: 60; right: 0; top: 0; bottom: 0; width: min(440px, 100%); padding: 24px; background: white; box-shadow: -20px 0 60px rgba(0,0,0,.16); transform: translateX(100%); transition: transform .25s; overflow-y: auto; }
         .drawer.open { transform: translateX(0); }
@@ -207,6 +212,34 @@
     </div>
 </div>
 
+<div class="modal-backdrop" id="profileModal">
+        <div class="modal">
+            <h2>Edit Profil</h2>
+            <p>Perbarui identitas dan keamanan akunmu.</p>
+            <form id="profileForm">
+                <div class="profile-avatar-row">
+                    <img class="profile-avatar-preview" id="profileAvatarPreview" src="" alt="Foto profil">
+                    <label for="profileAvatarInput">Ganti Foto Profil</label>
+                    <input id="profileAvatarInput" name="avatar" type="file" accept="image/jpeg,image/png,image/webp">
+                </div>
+                <div class="profile-grid">
+                    <div class="field"><label>Nama tampilan</label><input name="display_name" id="profileDisplayName" maxlength="60" required></div>
+                    <div class="field"><label>Username</label><input name="username" id="profileUsername" pattern="[a-z0-9_]{3,30}" maxlength="30" required></div>
+                </div>
+                <div class="field"><label>Email</label><input name="email" id="profileEmail" type="email" required></div>
+                <div class="field"><label>Bio</label><textarea name="bio" id="profileBio" maxlength="160" rows="3"></textarea></div>
+                <div class="profile-grid">
+                    <div class="field"><label>Password baru</label><input name="password" id="profilePassword" type="password" minlength="8" maxlength="72" placeholder="Kosongkan jika tidak ganti"></div>
+                    <div class="field"><label>Password saat ini</label><input name="current_password" id="profileCurrentPassword" type="password" placeholder="Wajib saat ganti password"></div>
+                </div>
+                <div class="modal-actions">
+                    <button class="primary" type="submit">Simpan Perubahan</button>
+                    <button class="ghost" type="button" id="closeProfileModal">Batal</button>
+                </div>
+            </form>
+    </div>
+</div>
+
 <aside class="drawer" id="commentDrawer">
     <div class="drawer-head"><h2>Komentar</h2><button class="close" id="closeComments">×</button></div>
     <div id="commentList"></div>
@@ -244,6 +277,20 @@
         return div.innerHTML;
     }
 
+    function avatarFor(name = 'Pengguna', url = '') {
+        if (url) return url;
+        const initials = name
+            .trim()
+            .split(/\s+/)
+            .slice(0, 2)
+            .map(part => part.charAt(0).toUpperCase())
+            .join('')
+            .toUpperCase() || 'N';
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160"><rect width="160" height="160" rx="80" fill="#111"/><text x="80" y="94" text-anchor="middle" font-family="Arial,sans-serif" font-size="54" font-weight="700" fill="#fff">${escapeHtml(initials)}</text></svg>`;
+
+        return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+    }
+
     function timeAgo(value) {
         if (!value) return '';
         const seconds = Math.floor((Date.now() - new Date(value).getTime()) / 1000);
@@ -261,7 +308,7 @@
         }
         feed.innerHTML = posts.map(post => `
             <article class="post" data-id="${post.id}">
-                <img class="avatar" src="${escapeHtml(post.author?.avatar_url || 'https://i.pravatar.cc/80')}" alt="">
+                <img class="avatar" src="${escapeHtml(avatarFor(post.author?.display_name, post.author?.avatar_url))}" alt="">
                 <div>
                     <div class="post-head"><span class="post-name">${escapeHtml(post.author?.display_name || 'Pengguna')}</span><span class="post-user">@${escapeHtml(post.author?.username || 'user')}</span><span class="post-time">· ${timeAgo(post.created_at)}</span></div>
                     <div class="post-text">${escapeHtml(post.text)}</div>
@@ -291,7 +338,7 @@
         try {
             const data = await api('/search?q=user');
             $('#suggestions').innerHTML = data.data.slice(0, 4).map(user => `
-                <div class="suggestion"><img class="avatar" src="${escapeHtml(user.avatar_url || '')}" alt=""><div class="info"><strong>${escapeHtml(user.display_name)}</strong><span>@${escapeHtml(user.username)}</span></div><button class="follow-btn" data-user="${escapeHtml(user.username)}">Ikuti</button></div>`).join('');
+                <div class="suggestion"><img class="avatar" src="${escapeHtml(avatarFor(user.display_name, user.avatar_url))}" alt=""><div class="info"><strong>${escapeHtml(user.display_name)}</strong><span>@${escapeHtml(user.username)}</span></div><button class="follow-btn" data-user="${escapeHtml(user.username)}">Ikuti</button></div>`).join('');
         } catch {
             $('#suggestions').innerHTML = '<div class="empty">Tidak ada saran.</div>';
         }
@@ -332,8 +379,8 @@
         const logged = Boolean(state.token);
         $('#authButton').textContent = logged ? 'Keluar' : 'Masuk';
         if (state.user) {
-            $('#accountBox').innerHTML = `<img class="avatar" src="${escapeHtml(state.user.avatar_url || '')}" alt=""><div><div class="account-name">${escapeHtml(state.user.display_name)}</div><div class="account-user">@${escapeHtml(state.user.username)}</div></div>`;
-            $('#composerAvatar').src = state.user.avatar_url || 'https://i.pravatar.cc/80';
+            $('#accountBox').innerHTML = `<img class="avatar" src="${escapeHtml(avatarFor(state.user.display_name, state.user.avatar_url))}" alt=""><div><div class="account-name">${escapeHtml(state.user.display_name)}</div><div class="account-user">@${escapeHtml(state.user.username)}</div></div>`;
+            $('#composerAvatar').src = avatarFor(state.user.display_name, state.user.avatar_url);
         }
     }
 
@@ -376,7 +423,7 @@
         try {
             const data = await api(`/posts/${postId}/comments`);
             $('#commentList').innerHTML = data.data.length ? data.data.map(comment => `
-                <div class="comment"><img class="avatar" src="${escapeHtml(comment.author?.avatar_url || '')}" alt=""><div><strong>@${escapeHtml(comment.author?.username || 'user')}</strong><div class="comment-text">${escapeHtml(comment.text)}</div></div></div>`).join('') : '<div class="empty">Belum ada komentar.</div>';
+                <div class="comment"><img class="avatar" src="${escapeHtml(avatarFor(comment.author?.display_name || comment.author?.username, comment.author?.avatar_url))}" alt=""><div><strong>@${escapeHtml(comment.author?.username || 'user')}</strong><div class="comment-text">${escapeHtml(comment.text)}</div></div></div>`).join('') : '<div class="empty">Belum ada komentar.</div>';
         } catch (error) {
             $('#commentList').innerHTML = `<div class="empty">${escapeHtml(error.message)}</div>`;
         }
@@ -419,7 +466,45 @@
         }
     }
 
+    function openEditProfile() {
+        if (!state.user) return openAuth('login');
+        $('#profileDisplayName').value = state.user.display_name || '';
+        $('#profileUsername').value = state.user.username || '';
+        $('#profileEmail').value = state.user.email || '';
+        $('#profileBio').value = state.user.bio || '';
+        $('#profilePassword').value = '';
+        $('#profileCurrentPassword').value = '';
+        $('#profileAvatarPreview').src = avatarFor(state.user.display_name, state.user.avatar_url);
+        $('#profileModal').classList.add('open');
+    }
+
+    async function saveProfile(event) {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        if (!form.get('password')) {
+            form.delete('password');
+            form.delete('current_password');
+        }
+
+        try {
+            const data = await api('/profile', { method: 'POST', body: form });
+            state.user = data.user;
+            updateAuthUI();
+            $('#profileModal').classList.remove('open');
+            notify(data.message);
+            document.querySelector('[data-view="profile"]').click();
+        } catch (error) {
+            notify(error.message);
+        }
+    }
+
     $('#authForm').addEventListener('submit', authenticate);
+    $('#profileForm').addEventListener('submit', saveProfile);
+    $('#closeProfileModal').addEventListener('click', () => $('#profileModal').classList.remove('open'));
+    $('#profileAvatarInput').addEventListener('change', event => {
+        const file = event.target.files?.[0];
+        if (file) $('#profileAvatarPreview').src = URL.createObjectURL(file);
+    });
     $('#switchAuth').addEventListener('click', () => openAuth(state.authMode === 'login' ? 'register' : 'login'));
     $('#authButton').addEventListener('click', () => {
         if (state.token) {
@@ -451,9 +536,11 @@
         const comment = event.target.closest('.comment-action');
         const like = event.target.closest('.like-action');
         const followButton = event.target.closest('.follow-btn');
+        const editProfileButton = event.target.closest('[data-edit-profile]');
         if (comment) openComments(comment.dataset.id);
         if (like) toggleLike(like.dataset.id);
         if (followButton) follow(followButton.dataset.user);
+        if (editProfileButton) openEditProfile();
     });
     $('#suggestions').addEventListener('click', event => {
         const button = event.target.closest('.follow-btn');
@@ -466,7 +553,7 @@
         try {
             const data = await api(`/search?q=${encodeURIComponent(q)}`);
             renderPosts([]);
-            feed.innerHTML = data.data.length ? data.data.map(user => `<div class="post" style="grid-template-columns:48px 1fr"><img class="avatar" src="${escapeHtml(user.avatar_url || '')}" alt=""><div><strong>${escapeHtml(user.display_name)}</strong><div class="post-user">@${escapeHtml(user.username)}</div><button class="follow-btn" data-user="${escapeHtml(user.username)}">Ikuti</button></div></div>`).join('') : '<div class="empty">Pengguna tidak ditemukan.</div>';
+            feed.innerHTML = data.data.length ? data.data.map(user => `<div class="post" style="grid-template-columns:48px 1fr"><img class="avatar" src="${escapeHtml(avatarFor(user.display_name, user.avatar_url))}" alt=""><div><strong>${escapeHtml(user.display_name)}</strong><div class="post-user">@${escapeHtml(user.username)}</div><button class="follow-btn" data-user="${escapeHtml(user.username)}">Ikuti</button></div></div>`).join('') : '<div class="empty">Pengguna tidak ditemukan.</div>';
         } catch (error) {
             notify(error.message);
         }
@@ -480,13 +567,13 @@
         if (view === 'notifications') {
             if (!state.token) return openAuth('login');
             api('/notifications').then(data => {
-                feed.innerHTML = data.data.map(n => `<div class="post" style="grid-template-columns:48px 1fr"><img class="avatar" src="${escapeHtml(n.actor?.avatar_url || '')}" alt=""><div><strong>${escapeHtml(n.actor?.display_name || 'Pengguna')}</strong> melakukan <b>${escapeHtml(n.type)}</b><div class="post-time">${timeAgo(n.created_at)}</div></div></div>`).join('') || '<div class="empty">Belum ada notifikasi.</div>';
+                feed.innerHTML = data.data.map(n => `<div class="post" style="grid-template-columns:48px 1fr"><img class="avatar" src="${escapeHtml(avatarFor(n.actor?.display_name, n.actor?.avatar_url))}" alt=""><div><strong>${escapeHtml(n.actor?.display_name || 'Pengguna')}</strong> melakukan <b>${escapeHtml(n.type)}</b><div class="post-time">${timeAgo(n.created_at)}</div></div></div>`).join('') || '<div class="empty">Belum ada notifikasi.</div>';
             }).catch(error => notify(error.message));
         }
         if (view === 'profile') {
             if (!state.token) return openAuth('login');
             api(`/users/${state.user.username}`).then(data => {
-                feed.innerHTML = `<div class="post" style="grid-template-columns:80px 1fr"><img class="avatar" style="width:80px;height:80px" src="${escapeHtml(data.user.avatar_url || '')}" alt=""><div><h2>${escapeHtml(data.user.display_name)}</h2><div class="post-user">@${escapeHtml(data.user.username)}</div><p>${escapeHtml(data.user.bio || '')}</p><small>${data.user.stats.followers_count} pengikut · ${data.user.stats.following_count} mengikuti</small></div></div>` + data.posts.map(post => `<div class="post" style="grid-template-columns:48px 1fr"><img class="avatar" src="${escapeHtml(post.author?.avatar_url || '')}" alt=""><div><div class="post-text">${escapeHtml(post.text)}</div></div></div>`).join('');
+                feed.innerHTML = `<div class="post" style="grid-template-columns:80px 1fr"><img class="avatar" style="width:80px;height:80px" src="${escapeHtml(avatarFor(data.user.display_name, data.user.avatar_url))}" alt=""><div><h2>${escapeHtml(data.user.display_name)}</h2><div class="post-user">@${escapeHtml(data.user.username)}</div><p>${escapeHtml(data.user.bio || '')}</p><small>${data.user.stats.followers_count} pengikut · ${data.user.stats.following_count} mengikuti</small><br><button class="primary" data-edit-profile style="margin-top:12px">Edit Profil</button></div></div>` + data.posts.map(post => `<div class="post" style="grid-template-columns:48px 1fr"><img class="avatar" src="${escapeHtml(avatarFor(post.author?.display_name, post.author?.avatar_url))}" alt=""><div><div class="post-text">${escapeHtml(post.text)}</div></div></div>`).join('');
             }).catch(error => notify(error.message));
         }
     }));

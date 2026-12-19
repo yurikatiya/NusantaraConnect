@@ -24,6 +24,7 @@ Route::get('/aggregations/search', [AggregationController::class, 'search']);
 
 Route::middleware('auth.token')->group(function (): void {
     Route::get('/me', [AuthController::class, 'me']);
+    Route::post('/profile', [AuthController::class, 'updateProfile']);
     Route::post('/auth/logout', [AuthController::class, 'logout']);
 
     Route::get('/feed', [SocialController::class, 'feed']);

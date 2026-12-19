@@ -10,9 +10,9 @@ use MongoDB\BSON\UTCDateTime;
 
 final class ApiResources
 {
-    public static function user(User $user): array
+    public static function user(User $user, bool $includePrivate = false): array
     {
-        return [
+        $resource = [
             'id' => (string) $user->_id,
             'username' => $user->username,
             'display_name' => $user->display_name,
@@ -25,6 +25,12 @@ final class ApiResources
             ],
             'created_at' => self::iso($user->created_at),
         ];
+
+        if ($includePrivate) {
+            $resource['email'] = $user->email;
+        }
+
+        return $resource;
     }
 
     public static function post(Post $post): array
