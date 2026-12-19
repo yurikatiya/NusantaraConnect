@@ -111,6 +111,10 @@
         .toast { position: fixed; z-index: 80; left: 50%; bottom: 25px; transform: translate(-50%, 30px); opacity: 0; padding: 12px 18px; border-radius: 999px; color: white; background: #17202a; transition: .25s; }
         .toast.show { opacity: 1; transform: translate(-50%, 0); }
         .empty { padding: 50px 20px; text-align: center; color: var(--muted); }
+        .search-page-head { padding: 22px; border-bottom: 1px solid var(--line); }
+        .search-page-head h2 { margin: 0 0 14px; }
+        .search-page-input { width: 100%; border: 1px solid var(--line); border-radius: 999px; padding: 13px 16px; outline: 0; }
+        .search-page-input:focus { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(0,0,0,.10); }
         @media (max-width: 980px) {
             .app { grid-template-columns: minmax(0, 620px); width: 100%; max-width: 620px; }
             .right { display: none; }
@@ -258,7 +262,7 @@
 
 <script>
 (() => {
-    const state = { token: localStorage.getItem('nc_token'), user: null, posts: [], activePost: null, authMode: 'login', location: null };
+    const state = { token: localStorage.getItem('nc_token'), user: null, posts: [], activePost: null, authMode: 'login', location: null, searchPage: false };
     const $ = (selector) => document.querySelector(selector);
     const feed = $('#feed');
     const toast = $('#toast');
@@ -373,6 +377,7 @@
     async function loadHashtag(tag) {
         try {
             const data = await api(`/posts/hashtag/${encodeURIComponent(tag)}?limit=20`);
+            state.searchPage = false;
             $('#pageTitle').textContent = `#${tag}`;
             renderPosts(data.data || []);
         } catch (error) {
@@ -462,7 +467,11 @@
     async function realtimeSearch(query) {
         const q = query.trim();
         if (q.length < 2) {
-            loadPosts('/posts');
+            if (state.searchPage) {
+                $('#pageSearchResults').innerHTML = '<div class="empty">Ketik untuk mencari pengguna dan postingan.</div>';
+            } else {
+                loadPosts('/posts');
+            }
             return;
         }
 
@@ -478,7 +487,12 @@
                         <img class="avatar" src="${escapeHtml(avatarFor(post.author?.display_name, post.author?.avatar_url))}" alt="">
                         <div><div class="post-head"><span class="post-name">${escapeHtml(post.author?.display_name)}</span><span class="post-user">@${escapeHtml(post.author?.username)}</span></div><div class="post-text">${escapeHtml(post.text)}</div></div>
                     </article>`).join('');
-            feed.innerHTML = userResults + postResults || '<div class="empty">Tidak ada hasil pencarian.</div>';
+            const results = userResults + postResults || '<div class="empty">Tidak ada hasil pencarian.</div>';
+            if (state.searchPage) {
+                $('#pageSearchResults').innerHTML = results;
+            } else {
+                feed.innerHTML = results;
+            }
         } catch (error) {
             notify(error.message);
         }
@@ -627,8 +641,31 @@
         document.querySelectorAll('.nav-btn').forEach(item => item.classList.remove('active'));
         button.classList.add('active');
         const view = button.dataset.view;
-        if (view === 'home') loadPosts(state.token ? '/feed' : '/posts');
-        if (view === 'search') $('#searchInput').focus();
+        if (view === 'home') {
+            state.searchPage = false;
+            $('#pageTitle').textContent = 'Beranda';
+            $('#forYouTab').classList.add('active');
+            $('#followingTab').classList.remove('active');
+            loadPosts('/posts');
+        }
+        if (view === 'search') {
+            state.searchPage = true;
+            $('#pageTitle').textContent = 'Pencarian';
+            $('#forYouTab').classList.remove('active');
+            $('#followingTab').classList.remove('active');
+            feed.innerHTML = `
+                <div class="search-page-head">
+                    <h2>Cari NusantaraConnect</h2>
+                    <input class="search-page-input" id="pageSearchInput" placeholder="Cari pengguna atau postingan..." autocomplete="off">
+                </div>
+                <div id="pageSearchResults"><div class="empty">Ketik untuk mencari pengguna dan postingan.</div></div>`;
+            const pageSearchInput = $('#pageSearchInput');
+            pageSearchInput.addEventListener('input', event => {
+                clearTimeout(searchTimer);
+                searchTimer = setTimeout(() => realtimeSearch(event.target.value), 250);
+            });
+            setTimeout(() => pageSearchInput.focus(), 50);
+        }
         if (view === 'notifications') {
             if (!state.token) return openAuth('login');
             api('/notifications').then(data => {
