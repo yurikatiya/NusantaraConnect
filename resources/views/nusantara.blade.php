@@ -21,19 +21,21 @@
         body { margin: 0; background: var(--bg); color: var(--text); font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif; }
         button, input, textarea { font: inherit; }
         button { cursor: pointer; }
-        .app { display: grid; grid-template-columns: 235px minmax(0, 620px) 310px; max-width: 1230px; min-height: 100vh; margin: auto; }
+        .app { display: grid; grid-template-columns: minmax(0, 620px) 310px; max-width: 930px; min-height: 100vh; margin: auto; }
         .left, .right { position: sticky; top: 0; height: 100vh; padding: 28px 18px; }
-        .left { display: flex; flex-direction: column; border-right: 1px solid var(--line); }
+        .left { position: fixed; z-index: 40; left: 50%; bottom: 22px; top: auto; height: auto; display: flex; flex-direction: row; align-items: center; gap: 8px; width: max-content; padding: 8px; transform: translateX(-50%); border: 1px solid rgba(0,0,0,.08); border-radius: 999px; background: rgba(255,255,255,.92); box-shadow: 0 14px 45px rgba(0,0,0,.18); backdrop-filter: blur(18px); }
         .right { border-left: 1px solid var(--line); overflow-y: auto; }
-        .brand { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 800; color: var(--brand); margin: 0 10px 28px; }
+        .brand { display: none; }
         .brand-mark { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 12px; color: white; background: linear-gradient(135deg, #111111, #444444); box-shadow: 0 8px 20px rgba(0,0,0,.18); }
-        .nav { display: grid; gap: 8px; }
-        .nav-btn { display: flex; align-items: center; gap: 14px; width: 100%; border: 0; border-radius: 14px; padding: 13px 15px; background: transparent; color: #344054; font-weight: 650; text-align: left; }
+        .nav { display: flex; gap: 5px; }
+        .nav-btn { display: grid; place-items: center; width: 48px; height: 48px; border: 0; border-radius: 50%; padding: 0; background: transparent; color: #344054; font-weight: 650; text-align: center; }
+        .nav-btn span:last-child { display: none; }
         .nav-btn:hover, .nav-btn.active { background: #ededed; color: var(--brand-dark); }
         .nav-icon { width: 22px; text-align: center; font-size: 21px; }
-        .post-btn { border: 0; border-radius: 14px; padding: 14px; margin-top: 18px; color: white; background: var(--brand); font-weight: 750; box-shadow: 0 10px 25px rgba(0,0,0,.18); }
+        .post-btn { display: grid; place-items: center; width: 48px; height: 48px; border: 0; border-radius: 50%; padding: 0; margin: 0; color: white; background: var(--brand); font-size: 22px; font-weight: 750; box-shadow: 0 8px 20px rgba(0,0,0,.18); }
+        .post-btn span { display: none; }
         .post-btn:hover { background: var(--brand-dark); }
-        .account { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 14px; background: #f2f5f7; }
+        .account { display: none; }
         .avatar { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; background: #dfe5e9; }
         .account-name { font-size: 14px; font-weight: 750; }
         .account-user { color: var(--muted); font-size: 12px; }
@@ -101,21 +103,15 @@
         .toast.show { opacity: 1; transform: translate(-50%, 0); }
         .empty { padding: 50px 20px; text-align: center; color: var(--muted); }
         @media (max-width: 980px) {
-            .app { grid-template-columns: 90px minmax(0, 620px); }
+            .app { grid-template-columns: minmax(0, 620px); max-width: 620px; }
             .right { display: none; }
-            .left { align-items: center; }
-            .brand span:last-child, .nav-btn span:last-child, .account div, .post-btn span { display: none; }
-            .brand { margin-left: 0; margin-right: 0; }
-            .nav-btn { justify-content: center; }
-            .post-btn { width: 52px; height: 52px; padding: 0; border-radius: 50%; }
         }
         @media (max-width: 700px) {
             .app { display: block; }
-            .left { position: fixed; z-index: 30; top: auto; bottom: 0; width: 100%; height: 68px; display: flex; flex-direction: row; justify-content: space-around; padding: 8px; border: 0; border-top: 1px solid var(--line); background: white; }
-            .brand, .account, .post-btn { display: none; }
-            .nav { display: flex; width: 100%; justify-content: space-around; }
-            .nav-btn { width: auto; padding: 10px 14px; }
-            .main { border: 0; padding-bottom: 68px; }
+            .left { bottom: 12px; max-width: calc(100% - 24px); }
+            .nav { gap: 2px; }
+            .nav-btn, .post-btn { width: 46px; height: 46px; }
+            .main { border: 0; padding-bottom: 92px; }
             .composer, .post { padding-left: 15px; padding-right: 15px; }
         }
     </style>
