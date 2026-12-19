@@ -21,7 +21,7 @@
         body { margin: 0; background: var(--bg); color: var(--text); font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif; }
         button, input, textarea { font: inherit; }
         button { cursor: pointer; }
-        .app { display: grid; grid-template-columns: minmax(0, 620px) 310px; max-width: 930px; min-height: 100vh; margin: auto; }
+        .app { display: grid; grid-template-columns: minmax(0, 760px) 340px; width: 100%; max-width: 1100px; min-height: 100vh; margin: auto; }
         .left, .right { position: sticky; top: 0; height: 100vh; padding: 28px 18px; }
         .left { position: fixed; z-index: 40; left: 50%; bottom: 22px; top: auto; height: auto; display: flex; flex-direction: row; align-items: center; gap: 8px; width: max-content; padding: 8px; transform: translateX(-50%); border: 1px solid rgba(0,0,0,.08); border-radius: 999px; background: rgba(255,255,255,.92); box-shadow: 0 14px 45px rgba(0,0,0,.18); backdrop-filter: blur(18px); }
         .right { border-left: 1px solid var(--line); overflow-y: auto; }
@@ -32,6 +32,7 @@
         .nav-btn span:last-child { display: none; }
         .nav-btn:hover, .nav-btn.active { background: #ededed; color: var(--brand-dark); }
         .nav-icon { width: 22px; text-align: center; font-size: 21px; }
+        .nav-icon svg { width: 22px; height: 22px; display: block; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
         .post-btn { display: grid; place-items: center; width: 48px; height: 48px; border: 0; border-radius: 50%; padding: 0; margin: 0; color: white; background: var(--brand); font-size: 22px; font-weight: 750; box-shadow: 0 8px 20px rgba(0,0,0,.18); }
         .post-btn span { display: none; }
         .post-btn:hover { background: var(--brand-dark); }
@@ -103,11 +104,11 @@
         .toast.show { opacity: 1; transform: translate(-50%, 0); }
         .empty { padding: 50px 20px; text-align: center; color: var(--muted); }
         @media (max-width: 980px) {
-            .app { grid-template-columns: minmax(0, 620px); max-width: 620px; }
+            .app { grid-template-columns: minmax(0, 620px); width: 100%; max-width: 620px; }
             .right { display: none; }
         }
         @media (max-width: 700px) {
-            .app { display: block; }
+            .app { display: block; width: 100%; max-width: none; }
             .left { bottom: 12px; max-width: calc(100% - 24px); }
             .nav { gap: 2px; }
             .nav-btn, .post-btn { width: 46px; height: 46px; }
@@ -121,12 +122,35 @@
     <aside class="left">
         <div class="brand"><span class="brand-mark">N</span><span>Nusantara</span></div>
         <nav class="nav">
-            <button class="nav-btn active" data-view="home"><span class="nav-icon">⌂</span><span>Beranda</span></button>
-            <button class="nav-btn" data-view="search"><span class="nav-icon">⌕</span><span>Telusuri</span></button>
-            <button class="nav-btn" data-view="notifications"><span class="nav-icon">♢</span><span>Notifikasi</span></button>
-            <button class="nav-btn" data-view="profile"><span class="nav-icon">◎</span><span>Profil</span></button>
+            <button class="nav-btn active" data-view="home" aria-label="Beranda" title="Beranda">
+                <span class="nav-icon">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V21h13V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
+                </span>
+                <span>Beranda</span>
+            </button>
+            <button class="nav-btn" data-view="search" aria-label="Telusuri" title="Telusuri">
+                <span class="nav-icon">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4 4"/></svg>
+                </span>
+                <span>Telusuri</span>
+            </button>
+            <button class="post-btn" id="focusComposer" aria-label="Buat Post" title="Buat Post">
+                <svg viewBox="0 0 24 24" aria-hidden="true" style="width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round"><path d="M12 5v14M5 12h14"/></svg>
+                <span>Buat Post</span>
+            </button>
+            <button class="nav-btn" data-view="notifications" aria-label="Notifikasi" title="Notifikasi">
+                <span class="nav-icon">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z"/></svg>
+                </span>
+                <span>Notifikasi</span>
+            </button>
+            <button class="nav-btn" data-view="profile" aria-label="Profil" title="Profil">
+                <span class="nav-icon">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+                </span>
+                <span>Profil</span>
+            </button>
         </nav>
-        <button class="post-btn" id="focusComposer">＋ <span>Buat Post</span></button>
         <div class="account" id="accountBox">
             <img class="avatar" src="https://i.pravatar.cc/80?img=12" alt="">
             <div><div class="account-name">Tamu</div><div class="account-user">Masuk untuk mulai</div></div>
