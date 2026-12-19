@@ -102,6 +102,10 @@
         .profile-avatar-row label { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 999px; padding: 9px 14px; cursor: pointer; font-weight: 700; }
         .profile-avatar-row input { display: none; }
         .profile-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .profile-modal-title { padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+        .profile-modal-title h2 { margin: 0 0 7px; }
+        .profile-modal-title p { margin: 0; }
+        .profile-save-top { width: 100%; margin-top: 14px; }
         .ghost { border: 1px solid var(--line); border-radius: 999px; padding: 10px 16px; background: white; }
         .drawer { position: fixed; z-index: 60; right: 0; top: 0; bottom: 0; width: min(440px, 100%); padding: 24px; background: white; box-shadow: -20px 0 60px rgba(0,0,0,.16); transform: translateX(100%); transition: transform .25s; overflow-y: auto; }
         .drawer.open { transform: translateX(0); }
@@ -235,8 +239,11 @@
 
 <div class="modal-backdrop" id="profileModal">
         <div class="modal">
-            <h2>Edit Profil</h2>
-            <p>Perbarui identitas dan keamanan akunmu.</p>
+            <div class="profile-modal-title">
+                <h2>Edit Profil</h2>
+                <p>Perbarui identitas dan keamanan akunmu.</p>
+            </div>
+            <button class="primary profile-save-top" type="submit" form="profileForm">Simpan Perubahan</button>
             <form id="profileForm">
                 <div class="profile-avatar-row">
                     <img class="profile-avatar-preview" id="profileAvatarPreview" src="" alt="Foto profil">
@@ -254,7 +261,6 @@
                     <div class="field"><label>Password saat ini</label><input name="current_password" id="profileCurrentPassword" type="password" placeholder="Wajib saat ganti password"></div>
                 </div>
                 <div class="modal-actions">
-                    <button class="primary" type="submit">Simpan Perubahan</button>
                     <button class="ghost" type="button" id="closeProfileModal">Batal</button>
                 </div>
             </form>
