@@ -47,7 +47,9 @@
         .tabs { display: flex; border-bottom: 1px solid var(--line); }
         .tab { flex: 1; border: 0; background: transparent; padding: 15px; color: var(--muted); font-weight: 700; }
         .tab.active { color: var(--text); box-shadow: inset 0 -3px var(--brand); }
-        .profile-tabs { display: flex; margin-top: 14px; }
+        .profile-card { border-bottom: 0; }
+        .profile-tabs { display: flex; margin: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+        .profile-tabs .tab { padding: 14px 10px; }
         .composer { display: flex; gap: 12px; padding: 18px 22px; border-bottom: 8px solid var(--bg); }
         .composer-body { flex: 1; }
         .composer textarea { width: 100%; min-height: 64px; resize: none; border: 0; outline: 0; padding: 8px 0; font-size: 18px; }
@@ -289,7 +291,7 @@
     function profileHeader() {
         const user = state.profileData.user;
         return `
-            <div class="post" style="grid-template-columns:80px 1fr">
+            <div class="post profile-card" style="grid-template-columns:80px 1fr">
                 <img class="avatar" style="width:80px;height:80px" src="${escapeHtml(avatarFor(user.display_name, user.avatar_url))}" alt="">
                 <div>
                     <h2>${escapeHtml(user.display_name)}</h2>
@@ -297,12 +299,16 @@
                     <p>${escapeHtml(user.bio || '')}</p>
                     <small>${user.stats.followers_count} pengikut · ${user.stats.following_count} mengikuti</small>
                     ${state.user?.username === user.username ? '<br><button class="primary" data-edit-profile style="margin-top:12px">Edit Profil</button>' : ''}
-                    <div class="tabs profile-tabs">
-                        <button class="tab active" data-profile-tab="posts">Postingan</button>
-                        <button class="tab" data-profile-tab="replies">Balasan</button>
-                        <button class="tab" data-profile-tab="reposts">Postingan Ulang</button>
-                    </div>
                 </div>
+            </div>`;
+    }
+
+    function profileTabsMarkup(tab = 'posts') {
+        return `
+            <div class="tabs profile-tabs">
+                <button class="tab ${tab === 'posts' ? 'active' : ''}" data-profile-tab="posts">Postingan</button>
+                <button class="tab ${tab === 'replies' ? 'active' : ''}" data-profile-tab="replies">Balasan</button>
+                <button class="tab ${tab === 'reposts' ? 'active' : ''}" data-profile-tab="reposts">Postingan Ulang</button>
             </div>`;
     }
 
@@ -310,9 +316,10 @@
         state.profileTab = tab;
         const data = state.profileData;
         const header = profileHeader();
+        const tabs = profileTabsMarkup(tab);
 
         if (tab === 'replies') {
-            feed.innerHTML = header + (data.replies.length
+            feed.innerHTML = header + tabs + (data.replies.length
                 ? data.replies.map(reply => `
                     <div class="post" style="grid-template-columns:48px 1fr">
                         <img class="avatar" src="${escapeHtml(avatarFor(reply.comment.author?.display_name, reply.comment.author?.avatar_url))}" alt="">
@@ -326,7 +333,7 @@
         } else {
             const posts = tab === 'reposts' ? data.reposts : data.posts;
             renderPosts(posts);
-            feed.insertAdjacentHTML('afterbegin', header);
+            feed.insertAdjacentHTML('afterbegin', header + tabs);
         }
 
         document.querySelectorAll('[data-profile-tab]').forEach(button => {
