@@ -53,6 +53,7 @@ return [
             'password' => env('MONGODB_PASSWORD'),
             'options' => [
                 'database' => env('MONGODB_AUTH_DATABASE', 'admin'),
+                'replicaSet' => env('MONGODB_REPLICASET', 'rs0'),
             ],
         ],
 

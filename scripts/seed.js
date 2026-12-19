@@ -34,6 +34,13 @@ function dateAtDayOffset(dayOffset) {
     return date;
 }
 
+function dateAtHourOffset(hourOffset) {
+    const date = new Date();
+    date.setUTCHours(date.getUTCHours() - hourOffset, 0, 0, 0);
+
+    return date;
+}
+
 function makeAuthor(user) {
     return {
         id: user._id.toHexString(),
@@ -82,7 +89,9 @@ async function main() {
     const posts = Array.from({ length: 50 }, (_, index) => {
         const author = users[index % users.length];
         const city = cities[index % cities.length];
-        const createdAt = dateAtDayOffset(60 - Math.floor(index / 2));
+        const createdAt = index < 10
+            ? dateAtHourOffset(index)
+            : dateAtDayOffset(60 - Math.floor(index / 2));
 
         return {
             _id: new ObjectId(),
@@ -104,6 +113,7 @@ async function main() {
             counters: {
                 likes: (index * 7) % 31,
                 comments: 0,
+                shares: (index * 3) % 13,
             },
             latest_comments: [],
             created_at: createdAt,

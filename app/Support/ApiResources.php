@@ -42,6 +42,7 @@ final class ApiResources
             'counters' => $post->counters ?? [
                 'likes' => 0,
                 'comments' => 0,
+                'shares' => 0,
             ],
             'created_at' => self::iso($post->created_at),
             'updated_at' => self::iso($post->updated_at),

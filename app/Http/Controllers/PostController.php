@@ -55,11 +55,12 @@ class PostController extends Controller
         ]);
 
         $user = $request->attributes->get('auth_user');
+        $userId = MongoIds::parse((string) $user->_id);
         $text = trim($data['text'] ?? '');
         $hashtags = $this->hashtags($text, $data['hashtags'] ?? []);
 
         $post = Post::create([
-            'author_id' => $user->_id,
+            'author_id' => $userId,
             'author' => [
                 'id' => (string) $user->_id,
                 'username' => $user->username,
@@ -82,6 +83,7 @@ class PostController extends Controller
             'counters' => [
                 'likes' => 0,
                 'comments' => 0,
+                'shares' => 0,
             ],
         ]);
 
@@ -105,14 +107,15 @@ class PostController extends Controller
     public function destroy(Request $request, string $id): JsonResponse
     {
         $user = $request->attributes->get('auth_user');
+        $userId = MongoIds::parse((string) $user->_id);
         $post = Post::find(MongoIds::parse($id));
 
         abort_if(! $post, 404, 'Post tidak ditemukan.');
-        abort_unless(MongoIds::equals($post->author_id, $user->_id), 403, 'Anda tidak boleh menghapus post ini.');
+        abort_unless(MongoIds::equals($post->author_id, $userId), 403, 'Anda tidak boleh menghapus post ini.');
 
         $post->delete();
-        Like::where('post_id', $post->_id)->delete();
-        Comment::where('post_id', $post->_id)->delete();
+        Like::where('post_id', MongoIds::parse((string) $post->_id))->delete();
+        Comment::where('post_id', MongoIds::parse((string) $post->_id))->delete();
         User::where('_id', $user->_id)->decrement('stats.posts_count');
 
         return response()->json(['message' => 'Post berhasil dihapus.']);
@@ -121,14 +124,15 @@ class PostController extends Controller
     public function like(Request $request, string $id): JsonResponse
     {
         $user = $request->attributes->get('auth_user');
+        $userId = MongoIds::parse((string) $user->_id);
         $post = Post::find(MongoIds::parse($id));
 
         abort_if(! $post, 404, 'Post tidak ditemukan.');
 
         try {
             Like::create([
-                'post_id' => $post->_id,
-                'user_id' => $user->_id,
+                'post_id' => MongoIds::parse((string) $post->_id),
+                'user_id' => $userId,
             ]);
         } catch (BulkWriteException) {
             return response()->json(['message' => 'Post sudah disukai.'], 409);
@@ -136,7 +140,7 @@ class PostController extends Controller
 
         Post::where('_id', $post->_id)->increment('counters.likes');
 
-        if (! MongoIds::equals($post->author_id, $user->_id)) {
+        if (! MongoIds::equals($post->author_id, $userId)) {
             $this->notify($post, $user, 'like');
         }
 
@@ -146,12 +150,13 @@ class PostController extends Controller
     public function unlike(Request $request, string $id): JsonResponse
     {
         $user = $request->attributes->get('auth_user');
+        $userId = MongoIds::parse((string) $user->_id);
         $post = Post::find(MongoIds::parse($id));
 
         abort_if(! $post, 404, 'Post tidak ditemukan.');
 
         $deleted = Like::where('post_id', $post->_id)
-            ->where('user_id', $user->_id)
+            ->where('user_id', $userId)
             ->delete();
 
         if ($deleted > 0) {
@@ -167,7 +172,7 @@ class PostController extends Controller
 
         abort_if(! $post, 404, 'Post tidak ditemukan.');
 
-        $comments = Comment::where('post_id', $post->_id)
+        $comments = Comment::where('post_id', MongoIds::parse((string) $post->_id))
             ->orderByDesc('created_at')
             ->limit(50)
             ->get();
@@ -184,13 +189,14 @@ class PostController extends Controller
         ]);
 
         $user = $request->attributes->get('auth_user');
+        $userId = MongoIds::parse((string) $user->_id);
         $post = Post::find(MongoIds::parse($id));
 
         abort_if(! $post, 404, 'Post tidak ditemukan.');
 
         $comment = Comment::create([
-            'post_id' => $post->_id,
-            'author_id' => $user->_id,
+            'post_id' => MongoIds::parse((string) $post->_id),
+            'author_id' => $userId,
             'author' => [
                 'id' => (string) $user->_id,
                 'username' => $user->username,
@@ -208,7 +214,7 @@ class PostController extends Controller
         ];
 
         DB::connection('mongodb')->getMongoDB()->selectCollection('posts')->updateOne(
-            ['_id' => $post->_id],
+            ['_id' => MongoIds::parse((string) $post->_id)],
             [
                 '$push' => [
                     'latest_comments' => [
@@ -220,7 +226,7 @@ class PostController extends Controller
             ]
         );
 
-        if (! MongoIds::equals($post->author_id, $user->_id)) {
+        if (! MongoIds::equals($post->author_id, $userId)) {
             $this->notify($post, $user, 'comment');
         }
 
@@ -247,7 +253,7 @@ class PostController extends Controller
     private function notify(Post $post, User $actor, string $type): void
     {
         Notification::create([
-            'recipient_id' => $post->author_id,
+            'recipient_id' => MongoIds::parse((string) $post->author_id),
             'actor' => [
                 'id' => (string) $actor->_id,
                 'username' => $actor->username,
@@ -256,7 +262,7 @@ class PostController extends Controller
             ],
             'type' => $type,
             'target_type' => 'post',
-            'target_id' => $post->_id,
+            'target_id' => MongoIds::parse((string) $post->_id),
             'read_at' => null,
         ]);
     }

@@ -33,6 +33,7 @@ MONGODB_DATABASE=nusantara_connect
 MONGODB_USERNAME=
 MONGODB_PASSWORD=
 MONGODB_AUTH_DATABASE=admin
+MONGODB_REPLICASET=rs0
 ```
 
 Tidak ada migration SQL. Struktur koleksi dibuat saat aplikasi menulis data. Jalankan `php artisan mongo:indexes` untuk membuat semua indeks.
@@ -137,6 +138,45 @@ Data yang dibuat:
 - 100 notifikasi
 
 Password simulasi untuk semua user adalah `password123`. Setiap post memiliki 3 komentar terbaru pada `latest_comments`, sedangkan seluruh 150 komentar tetap tersedia di collection `comments`.
+
+## Query Manipulasi dan Aggregation
+
+### ACID follow transaction
+
+`POST /api/users/{username}/follow` menjalankan transaction MongoDB:
+
+1. Tambah dokumen `follows`
+2. Tambah `stats.following_count`
+3. Tambah `stats.followers_count`
+4. Buat notifikasi
+
+Semua operasi memakai satu session dan commit bersama. Jika satu operasi gagal, transaction dibatalkan.
+
+MongoDB lokal harus berjalan sebagai replica set. Konfigurasi `mongod.cfg` memakai `replSetName: rs0`, lalu replica set diinisialisasi dengan `replSetInitiate`.
+
+### Komentar terbaru
+
+Setiap komentar baru:
+
+1. Disimpan ke collection `comments`
+2. Dimasukkan ke `posts.latest_comments`
+3. `latest_comments` dipotong menjadi 3 item terakhir
+4. Counter comment bertambah atomik
+
+### Penghapusan massal spam/judol
+
+```powershell
+php artisan mongo:purge-spam
+```
+
+Perintah mencari post yang mengandung hashtag `#spam` atau `#judol`, menghapus seluruh komentar post tersebut, lalu menghapus post-nya.
+
+### Empat aggregation pipeline
+
+- `GET /api/aggregations/trending` — 5 hashtag paling banyak dalam 24 jam terakhir
+- `GET /api/aggregations/feed?username=user01` — 10 post terbaru dari akun yang di-follow
+- `GET /api/aggregations/top-creators` — 5 kreator berdasarkan poin like + 2×comment + 3×share
+- `GET /api/aggregations/search?q=nusantara` — 10 author dengan unggahan terbanyak yang cocok dengan pencarian
 
 ## Endpoint API
 
