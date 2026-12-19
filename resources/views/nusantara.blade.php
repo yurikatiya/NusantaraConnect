@@ -12,8 +12,8 @@
             --text: #17202a;
             --muted: #667085;
             --line: #e7ebef;
-            --brand: #14a37f;
-            --brand-dark: #0a8062;
+            --brand: #111111;
+            --brand-dark: #000000;
             --danger: #e74c3c;
             --shadow: 0 12px 35px rgba(20, 32, 48, .08);
         }
@@ -26,12 +26,12 @@
         .left { display: flex; flex-direction: column; border-right: 1px solid var(--line); }
         .right { border-left: 1px solid var(--line); overflow-y: auto; }
         .brand { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 800; color: var(--brand); margin: 0 10px 28px; }
-        .brand-mark { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 12px; color: white; background: linear-gradient(135deg, #14a37f, #2cc5a0); box-shadow: 0 8px 20px rgba(20,163,127,.25); }
+        .brand-mark { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 12px; color: white; background: linear-gradient(135deg, #111111, #444444); box-shadow: 0 8px 20px rgba(0,0,0,.18); }
         .nav { display: grid; gap: 8px; }
         .nav-btn { display: flex; align-items: center; gap: 14px; width: 100%; border: 0; border-radius: 14px; padding: 13px 15px; background: transparent; color: #344054; font-weight: 650; text-align: left; }
-        .nav-btn:hover, .nav-btn.active { background: #e8f7f2; color: var(--brand-dark); }
+        .nav-btn:hover, .nav-btn.active { background: #ededed; color: var(--brand-dark); }
         .nav-icon { width: 22px; text-align: center; font-size: 21px; }
-        .post-btn { border: 0; border-radius: 14px; padding: 14px; margin-top: 18px; color: white; background: var(--brand); font-weight: 750; box-shadow: 0 10px 25px rgba(20,163,127,.25); }
+        .post-btn { border: 0; border-radius: 14px; padding: 14px; margin-top: 18px; color: white; background: var(--brand); font-weight: 750; box-shadow: 0 10px 25px rgba(0,0,0,.18); }
         .post-btn:hover { background: var(--brand-dark); }
         .account { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 14px; background: #f2f5f7; }
         .avatar { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; background: #dfe5e9; }
@@ -48,7 +48,7 @@
         .composer textarea { width: 100%; min-height: 64px; resize: none; border: 0; outline: 0; padding: 8px 0; font-size: 18px; }
         .composer-actions { display: flex; align-items: center; justify-content: space-between; padding-top: 12px; border-top: 1px solid var(--line); }
         .tool-row { display: flex; gap: 8px; }
-        .tool-btn { border: 0; background: #effaf7; color: var(--brand-dark); border-radius: 10px; padding: 8px 10px; }
+        .tool-btn { border: 0; background: #ededed; color: var(--brand-dark); border-radius: 10px; padding: 8px 10px; }
         .primary { border: 0; border-radius: 999px; padding: 10px 18px; color: white; background: var(--brand); font-weight: 750; }
         .primary:disabled { opacity: .5; cursor: not-allowed; }
         .post { display: grid; grid-template-columns: 48px 1fr; gap: 12px; padding: 19px 22px; border-bottom: 1px solid var(--line); transition: background .2s; }
@@ -86,7 +86,7 @@
         .field { display: grid; gap: 6px; margin-top: 13px; }
         .field label { font-size: 13px; font-weight: 700; }
         .field input, .field textarea { width: 100%; border: 1px solid var(--line); border-radius: 12px; padding: 12px; outline: 0; }
-        .field input:focus, .field textarea:focus { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(20,163,127,.12); }
+        .field input:focus, .field textarea:focus { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(0,0,0,.10); }
         .modal-actions { display: flex; gap: 10px; margin-top: 18px; }
         .ghost { border: 1px solid var(--line); border-radius: 999px; padding: 10px 16px; background: white; }
         .drawer { position: fixed; z-index: 60; right: 0; top: 0; bottom: 0; width: min(440px, 100%); padding: 24px; background: white; box-shadow: -20px 0 60px rgba(0,0,0,.16); transform: translateX(100%); transition: transform .25s; overflow-y: auto; }
