@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Follow;
+use App\Models\Comment;
 use App\Models\Notification;
 use App\Models\Post;
 use App\Models\User;
@@ -55,13 +56,34 @@ class SocialController extends Controller
         abort_if(! $profile, 404, 'User tidak ditemukan.');
 
         $posts = Post::where('author_id', MongoIds::parse((string) $profile->_id))
+            ->whereNull('repost_of')
+            ->orderByDesc('created_at')
+            ->limit(20)
+            ->get();
+        $reposts = Post::where('author_id', MongoIds::parse((string) $profile->_id))
+            ->whereNotNull('repost_of')
+            ->orderByDesc('created_at')
+            ->limit(20)
+            ->get();
+        $comments = Comment::where('author_id', MongoIds::parse((string) $profile->_id))
             ->orderByDesc('created_at')
             ->limit(20)
             ->get();
 
+        $replies = $comments->map(function (Comment $comment): array {
+            $post = Post::find(MongoIds::parse((string) $comment->post_id));
+
+            return [
+                'comment' => ApiResources::comment($comment),
+                'post' => $post ? ApiResources::post($post) : null,
+            ];
+        })->filter(fn (array $reply): bool => $reply['post'] !== null)->values();
+
         return response()->json([
             'user' => ApiResources::user($profile),
             'posts' => $posts->map(fn (Post $post) => ApiResources::post($post))->all(),
+            'replies' => $replies->all(),
+            'reposts' => $reposts->map(fn (Post $post) => ApiResources::post($post))->all(),
         ]);
     }
 

@@ -36,6 +36,7 @@ Route::middleware('auth.token')->group(function (): void {
     Route::post('/posts', [PostController::class, 'store']);
     Route::delete('/posts/{id}', [PostController::class, 'destroy']);
     Route::post('/posts/{id}/like', [PostController::class, 'like']);
+    Route::post('/posts/{id}/repost', [PostController::class, 'repost']);
     Route::delete('/posts/{id}/like', [PostController::class, 'unlike']);
     Route::post('/posts/{id}/comments', [PostController::class, 'addComment']);
 

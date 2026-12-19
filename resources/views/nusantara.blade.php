@@ -17,6 +17,7 @@
             --danger: #e74c3c;
             --shadow: 0 12px 35px rgba(20, 32, 48, .08);
         }
+
         * { box-sizing: border-box; }
         body { margin: 0; background: var(--bg); color: var(--text); font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif; }
         button, input, textarea { font: inherit; }
@@ -46,6 +47,8 @@
         .tabs { display: flex; border-bottom: 1px solid var(--line); }
         .tab { flex: 1; border: 0; background: transparent; padding: 15px; color: var(--muted); font-weight: 700; }
         .tab.active { color: var(--text); box-shadow: inset 0 -3px var(--brand); }
+        .profile-tabs { display: none; }
+        .profile-tabs.show { display: flex; }
         .composer { display: flex; gap: 12px; padding: 18px 22px; border-bottom: 8px solid var(--bg); }
         .composer-body { flex: 1; }
         .composer textarea { width: 100%; min-height: 64px; resize: none; border: 0; outline: 0; padding: 8px 0; font-size: 18px; }
@@ -171,7 +174,12 @@
 
     <main class="main">
         <header class="topbar"><h1 id="pageTitle">Beranda</h1><button class="ghost" id="authButton">Masuk</button></header>
-        <div class="tabs"><button class="tab active" id="forYouTab">Untuk Anda</button><button class="tab" id="followingTab">Mengikuti</button></div>
+        <div class="tabs" id="genericTabs"><button class="tab active" id="forYouTab">Untuk Anda</button><button class="tab" id="followingTab">Mengikuti</button></div>
+        <div class="tabs profile-tabs" id="profileTabs">
+            <button class="tab active" data-profile-tab="posts">Postingan</button>
+            <button class="tab" data-profile-tab="replies">Balasan</button>
+            <button class="tab" data-profile-tab="reposts">Postingan Ulang</button>
+        </div>
         <section id="feed"><div class="empty">Memuat cerita Nusantara...</div></section>
     </main>
 
@@ -262,11 +270,79 @@
 
 <script>
 (() => {
-    const state = { token: localStorage.getItem('nc_token'), user: null, posts: [], activePost: null, authMode: 'login', location: null, searchPage: false };
+    const state = { token: localStorage.getItem('nc_token'), user: null, posts: [], activePost: null, authMode: 'login', location: null, searchPage: false, profileData: null, profileTab: 'posts' };
     const $ = (selector) => document.querySelector(selector);
     const feed = $('#feed');
     const toast = $('#toast');
     let searchTimer;
+
+    async function repostPost(postId) {
+        if (!state.token) return openAuth('login');
+        try {
+            await api(`/posts/${postId}/repost`, { method: 'POST' });
+            notify('Postingan berhasil diulang!');
+        } catch (error) {
+            notify(error.message);
+        }
+    }
+
+    function profileHeader() {
+        const user = state.profileData.user;
+        return `
+            <div class="post" style="grid-template-columns:80px 1fr">
+                <img class="avatar" style="width:80px;height:80px" src="${escapeHtml(avatarFor(user.display_name, user.avatar_url))}" alt="">
+                <div>
+                    <h2>${escapeHtml(user.display_name)}</h2>
+                    <div class="post-user">@${escapeHtml(user.username)}</div>
+                    <p>${escapeHtml(user.bio || '')}</p>
+                    <small>${user.stats.followers_count} pengikut · ${user.stats.following_count} mengikuti</small>
+                    ${state.user?.username === user.username ? '<br><button class="primary" data-edit-profile style="margin-top:12px">Edit Profil</button>' : ''}
+                </div>
+            </div>`;
+    }
+
+    function renderProfileTab(tab = 'posts') {
+        state.profileTab = tab;
+        const data = state.profileData;
+        const header = profileHeader();
+
+        if (tab === 'replies') {
+            feed.innerHTML = header + (data.replies.length
+                ? data.replies.map(reply => `
+                    <div class="post" style="grid-template-columns:48px 1fr">
+                        <img class="avatar" src="${escapeHtml(avatarFor(reply.comment.author?.display_name, reply.comment.author?.avatar_url))}" alt="">
+                        <div>
+                            <div class="post-user">Membalas @${escapeHtml(reply.post.author?.username)}</div>
+                            <div class="post-text">${escapeHtml(reply.comment.text)}</div>
+                            <div class="latest-comments">${escapeHtml(reply.post.text)}</div>
+                        </div>
+                    </div>`).join('')
+                : '<div class="empty">Belum ada balasan.</div>');
+        } else {
+            const posts = tab === 'reposts' ? data.reposts : data.posts;
+            renderPosts(posts);
+            feed.insertAdjacentHTML('afterbegin', header);
+        }
+
+        document.querySelectorAll('[data-profile-tab]').forEach(button => {
+            button.classList.toggle('active', button.dataset.profileTab === tab);
+        });
+    }
+
+    async function loadProfilePage() {
+        if (!state.token) return openAuth('login');
+        try {
+            const data = await api(`/users/${state.user.username}`);
+            state.profileData = data;
+            state.searchPage = false;
+            $('#pageTitle').textContent = 'Profil';
+            $('#genericTabs').style.display = 'none';
+            $('#profileTabs').classList.add('show');
+            renderProfileTab('posts');
+        } catch (error) {
+            notify(error.message);
+        }
+    }
 
     function notify(message) {
         toast.textContent = message;
@@ -333,7 +409,7 @@
                         <button class="action comment-action" data-id="${post.id}">◯ <span>${post.counters?.comments || 0}</span></button>
                         <button class="action" data-id="${post.id}">↻ <span>0</span></button>
                         <button class="action like-action" data-id="${post.id}">♡ <span>${post.counters?.likes || 0}</span></button>
-                        <button class="action">⇧ <span>Bagikan</span></button>
+                        <button class="action repost-action" data-id="${post.id}">↻ <span>Posting Ulang</span></button>
                     </div>
                 </div>
             </article>`).join('');
@@ -620,10 +696,12 @@
         const like = event.target.closest('.like-action');
         const followButton = event.target.closest('.follow-btn');
         const editProfileButton = event.target.closest('[data-edit-profile]');
+        const repostButton = event.target.closest('.repost-action');
         if (comment) openComments(comment.dataset.id);
         if (like) toggleLike(like.dataset.id);
         if (followButton) follow(followButton.dataset.user);
         if (editProfileButton) openEditProfile();
+        if (repostButton) repostPost(repostButton.dataset.id);
     });
     $('#suggestions').addEventListener('click', event => {
         const button = event.target.closest('.follow-btn');
@@ -644,6 +722,8 @@
         if (view === 'home') {
             state.searchPage = false;
             $('#pageTitle').textContent = 'Beranda';
+            $('#genericTabs').style.display = 'flex';
+            $('#profileTabs').classList.remove('show');
             $('#forYouTab').classList.add('active');
             $('#followingTab').classList.remove('active');
             loadPosts('/posts');
@@ -651,6 +731,8 @@
         if (view === 'search') {
             state.searchPage = true;
             $('#pageTitle').textContent = 'Pencarian';
+            $('#genericTabs').style.display = 'none';
+            $('#profileTabs').classList.remove('show');
             $('#forYouTab').classList.remove('active');
             $('#followingTab').classList.remove('active');
             feed.innerHTML = `
@@ -673,12 +755,13 @@
             }).catch(error => notify(error.message));
         }
         if (view === 'profile') {
-            if (!state.token) return openAuth('login');
-            api(`/users/${state.user.username}`).then(data => {
-                feed.innerHTML = `<div class="post" style="grid-template-columns:80px 1fr"><img class="avatar" style="width:80px;height:80px" src="${escapeHtml(avatarFor(data.user.display_name, data.user.avatar_url))}" alt=""><div><h2>${escapeHtml(data.user.display_name)}</h2><div class="post-user">@${escapeHtml(data.user.username)}</div><p>${escapeHtml(data.user.bio || '')}</p><small>${data.user.stats.followers_count} pengikut · ${data.user.stats.following_count} mengikuti</small><br><button class="primary" data-edit-profile style="margin-top:12px">Edit Profil</button></div></div>` + data.posts.map(post => `<div class="post" style="grid-template-columns:48px 1fr"><img class="avatar" src="${escapeHtml(avatarFor(post.author?.display_name, post.author?.avatar_url))}" alt=""><div><div class="post-text">${escapeHtml(post.text)}</div></div></div>`).join('');
-            }).catch(error => notify(error.message));
+            loadProfilePage();
         }
     }));
+    $('#profileTabs').addEventListener('click', event => {
+        const button = event.target.closest('[data-profile-tab]');
+        if (button) renderProfileTab(button.dataset.profileTab);
+    });
     $('#forYouTab').addEventListener('click', () => {
         $('#forYouTab').classList.add('active');
         $('#followingTab').classList.remove('active');

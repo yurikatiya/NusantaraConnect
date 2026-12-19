@@ -45,6 +45,8 @@ final class ApiResources
             'latest_comments' => collect($post->latest_comments ?? [])
                 ->map(fn (array $comment) => self::embeddedComment($comment))
                 ->all(),
+            'repost_of' => $post->repost_of ? (string) $post->repost_of : null,
+            'original_author' => $post->original_author ?? null,
             'counters' => $post->counters ?? [
                 'likes' => 0,
                 'comments' => 0,

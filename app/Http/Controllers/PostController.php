@@ -141,6 +141,43 @@ class PostController extends Controller
         return response()->json(['message' => 'Post berhasil dihapus.']);
     }
 
+    public function repost(Request $request, string $id): JsonResponse
+    {
+        $user = $request->attributes->get('auth_user');
+        $original = Post::find(MongoIds::parse($id));
+
+        abort_if(! $original, 404, 'Post tidak ditemukan.');
+
+        $repost = Post::create([
+            'author_id' => MongoIds::parse((string) $user->_id),
+            'author' => [
+                'id' => (string) $user->_id,
+                'username' => $user->username,
+                'display_name' => $user->display_name,
+                'avatar_url' => $user->avatar_url,
+            ],
+            'text' => $original->text,
+            'media' => $original->media ?? [],
+            'hashtags' => $original->hashtags ?? [],
+            'location' => $original->location,
+            'latest_comments' => [],
+            'repost_of' => MongoIds::parse((string) $original->_id),
+            'original_author' => $original->author,
+            'counters' => [
+                'likes' => 0,
+                'comments' => 0,
+                'shares' => 0,
+            ],
+        ]);
+
+        User::where('_id', MongoIds::parse((string) $user->_id))->increment('stats.posts_count');
+
+        return response()->json([
+            'message' => 'Postingan berhasil diulang.',
+            'post' => ApiResources::post($repost),
+        ], 201);
+    }
+
     public function like(Request $request, string $id): JsonResponse
     {
         $user = $request->attributes->get('auth_user');
