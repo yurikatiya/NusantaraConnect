@@ -190,6 +190,7 @@ Semua endpoint berada di `/api`.
 | GET | `/me` | Ya | Profil login |
 | POST | `/auth/logout` | Ya | Hapus token |
 | GET | `/posts` | Tidak | Semua post, cursor pagination |
+| GET | `/posts/hashtag/{tag}` | Tidak | Post berdasarkan hashtag |
 | POST | `/posts` | Ya | Buat post |
 | GET | `/posts/{id}` | Tidak | Detail post |
 | DELETE | `/posts/{id}` | Ya | Hapus post milik sendiri |
@@ -202,6 +203,8 @@ Semua endpoint berada di `/api`.
 | DELETE | `/users/{username}/follow` | Ya | Unfollow |
 | GET | `/users/{username}` | Tidak | Profil dan post terbaru |
 | GET | `/search?q=` | Tidak | Cari user |
+| GET | `/search/realtime?q=` | Tidak | Cari user dan post secara realtime |
+| GET | `/aggregations/trending` | Tidak | 5 hashtag trending 24 jam |
 | GET | `/notifications` | Ya | Daftar notifikasi |
 | PATCH | `/notifications/{id}/read` | Ya | Tandai dibaca |
 

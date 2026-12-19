@@ -14,7 +14,9 @@ Route::post('/auth/login', [AuthController::class, 'login']);
 Route::get('/posts', [PostController::class, 'index']);
 Route::get('/posts/{id}', [PostController::class, 'show']);
 Route::get('/posts/{id}/comments', [PostController::class, 'comments']);
+Route::get('/posts/hashtag/{tag}', [PostController::class, 'hashtag']);
 Route::get('/users/{username}', [SocialController::class, 'profile']);
+Route::get('/search/realtime', [SocialController::class, 'realtimeSearch']);
 Route::get('/search', [SocialController::class, 'search']);
 
 Route::get('/aggregations/trending', [AggregationController::class, 'trending']);

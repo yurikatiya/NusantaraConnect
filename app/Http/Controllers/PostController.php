@@ -104,6 +104,26 @@ class PostController extends Controller
         return response()->json(['post' => ApiResources::post($post)]);
     }
 
+    public function hashtag(Request $request, string $tag): JsonResponse
+    {
+        $data = $request->validate([
+            'limit' => ['nullable', 'integer', 'min:1', 'max:50'],
+        ]);
+
+        $tag = strtolower(trim($tag));
+        $limit = (int) ($data['limit'] ?? 20);
+        $posts = Post::where('hashtags', $tag)
+            ->orderByDesc('created_at')
+            ->orderByDesc('_id')
+            ->limit($limit)
+            ->get();
+
+        return response()->json([
+            'hashtag' => $tag,
+            'data' => $posts->map(fn (Post $post) => ApiResources::post($post))->all(),
+        ]);
+    }
+
     public function destroy(Request $request, string $id): JsonResponse
     {
         $user = $request->attributes->get('auth_user');

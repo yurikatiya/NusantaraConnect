@@ -76,6 +76,9 @@
         .trend { padding: 11px 0; border-bottom: 1px solid var(--line); }
         .trend:last-child { border-bottom: 0; }
         .trend small { color: var(--muted); }
+        .trend-button { width: 100%; border: 0; background: transparent; padding: 11px 0; text-align: left; }
+        .trend-button:hover { color: var(--brand); }
+        .trend-button div { font-weight: 750; }
         .suggestion { display: flex; align-items: center; gap: 9px; padding: 10px 0; }
         .suggestion .info { flex: 1; min-width: 0; }
         .suggestion strong, .suggestion span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -165,7 +168,27 @@
     <main class="main">
         <header class="topbar"><h1 id="pageTitle">Beranda</h1><button class="ghost" id="authButton">Masuk</button></header>
         <div class="tabs"><button class="tab active" id="forYouTab">Untuk Anda</button><button class="tab" id="followingTab">Mengikuti</button></div>
-        <section class="composer" id="composer">
+        <section id="feed"><div class="empty">Memuat cerita Nusantara...</div></section>
+    </main>
+
+    <aside class="right">
+        <div class="search"><span>⌕</span><input id="searchInput" placeholder="Cari pengguna atau post" autocomplete="off"></div>
+        <section class="panel">
+            <h3>Trending Nusantara</h3>
+            <div id="trendingContainer"><div class="empty">Memuat trending...</div></div>
+        </section>
+        <section class="panel">
+            <h3>Orang yang mungkin kamu suka</h3>
+            <div id="suggestions"><div class="empty">Memuat...</div></div>
+        </section>
+    </aside>
+</div>
+
+<div class="modal-backdrop" id="createPostModal">
+    <div class="modal">
+        <h2>Buat Post</h2>
+        <p>Bagikan cerita atau momen terbaru.</p>
+        <div class="composer" id="composer">
             <img class="avatar" id="composerAvatar" src="https://i.pravatar.cc/80?img=12" alt="">
             <div class="composer-body">
                 <textarea id="postText" maxlength="280" placeholder="Apa yang sedang terjadi?"></textarea>
@@ -179,23 +202,9 @@
                 <input type="url" id="mediaUrl" placeholder="URL gambar..." style="display:none;width:100%;margin-top:10px;padding:9px;border:1px solid var(--line);border-radius:10px">
                 <small id="locationStatus" style="display:none;color:var(--brand-dark)"></small>
             </div>
-        </section>
-        <section id="feed"><div class="empty">Memuat cerita Nusantara...</div></section>
-    </main>
-
-    <aside class="right">
-        <div class="search"><span>⌕</span><input id="searchInput" placeholder="Cari pengguna"></div>
-        <section class="panel">
-            <h3>Trending Nusantara</h3>
-            <div class="trend"><small>Trending di Indonesia</small><div>#NusantaraConnect</div><small>1.204 post</small></div>
-            <div class="trend"><small>Teknologi</small><div>#MongoDB</div><small>832 post</small></div>
-            <div class="trend"><small>Wisata</small><div>#ExploreIndonesia</div><small>520 post</small></div>
-        </section>
-        <section class="panel">
-            <h3>Orang yang mungkin kamu suka</h3>
-            <div id="suggestions"><div class="empty">Memuat...</div></div>
-        </section>
-    </aside>
+        </div>
+        <div class="modal-actions"><button class="ghost" type="button" id="closeCreatePost">Batal</button></div>
+    </div>
 </div>
 
 <div class="modal-backdrop" id="authModal">
@@ -253,6 +262,7 @@
     const $ = (selector) => document.querySelector(selector);
     const feed = $('#feed');
     const toast = $('#toast');
+    let searchTimer;
 
     function notify(message) {
         toast.textContent = message;
@@ -344,6 +354,32 @@
         }
     }
 
+    async function loadTrending() {
+        try {
+            const data = await api('/aggregations/trending');
+            $('#trendingContainer').innerHTML = data.data.length
+                ? data.data.map(item => `
+                    <button class="trend-button" data-trending-tag="${escapeHtml(item.hashtag)}">
+                        <small>Trending 24 jam</small>
+                        <div>#${escapeHtml(item.hashtag)}</div>
+                        <small>${item.post_count} post</small>
+                    </button>`).join('')
+                : '<div class="empty">Belum ada trending.</div>';
+        } catch {
+            $('#trendingContainer').innerHTML = '<div class="empty">Trending belum tersedia.</div>';
+        }
+    }
+
+    async function loadHashtag(tag) {
+        try {
+            const data = await api(`/posts/hashtag/${encodeURIComponent(tag)}?limit=20`);
+            $('#pageTitle').textContent = `#${tag}`;
+            renderPosts(data.data || []);
+        } catch (error) {
+            notify(error.message);
+        }
+    }
+
     function openAuth(mode = 'login') {
         state.authMode = mode;
         const register = mode === 'register';
@@ -409,8 +445,40 @@
             $('#publishButton').disabled = true;
             state.location = null;
             $('#locationStatus').style.display = 'none';
+            $('#createPostModal').classList.remove('open');
             notify('Post berhasil dipublikasikan!');
-            loadPosts('/feed');
+            loadPosts('/posts');
+        } catch (error) {
+            notify(error.message);
+        }
+    }
+
+    function openCreatePost() {
+        if (!state.token) return openAuth('login');
+        $('#createPostModal').classList.add('open');
+        setTimeout(() => $('#postText').focus(), 50);
+    }
+
+    async function realtimeSearch(query) {
+        const q = query.trim();
+        if (q.length < 2) {
+            loadPosts('/posts');
+            return;
+        }
+
+        try {
+            const data = await api(`/search/realtime?q=${encodeURIComponent(q)}`);
+            const userResults = data.users.map(user => `
+                    <div class="post" style="grid-template-columns:48px 1fr">
+                        <img class="avatar" src="${escapeHtml(avatarFor(user.display_name, user.avatar_url))}" alt="">
+                        <div><strong>${escapeHtml(user.display_name)}</strong><div class="post-user">@${escapeHtml(user.username)}</div><button class="follow-btn" data-user="${escapeHtml(user.username)}">Ikuti</button></div>
+                    </div>`).join('');
+            const postResults = data.posts.map(post => `
+                    <article class="post" data-id="${post.id}">
+                        <img class="avatar" src="${escapeHtml(avatarFor(post.author?.display_name, post.author?.avatar_url))}" alt="">
+                        <div><div class="post-head"><span class="post-name">${escapeHtml(post.author?.display_name)}</span><span class="post-user">@${escapeHtml(post.author?.username)}</span></div><div class="post-text">${escapeHtml(post.text)}</div></div>
+                    </article>`).join('');
+            feed.innerHTML = userResults + postResults || '<div class="empty">Tidak ada hasil pencarian.</div>';
         } catch (error) {
             notify(error.message);
         }
@@ -517,7 +585,8 @@
     });
     $('#postText').addEventListener('input', () => $('#publishButton').disabled = !$('#postText').value.trim());
     $('#publishButton').addEventListener('click', publishPost);
-    $('#focusComposer').addEventListener('click', () => $('#postText').focus());
+    $('#focusComposer').addEventListener('click', openCreatePost);
+    $('#closeCreatePost').addEventListener('click', () => $('#createPostModal').classList.remove('open'));
     $('#mediaButton').addEventListener('click', () => {
         const input = $('#mediaUrl');
         input.style.display = input.style.display === 'none' ? 'block' : 'none';
@@ -546,17 +615,13 @@
         const button = event.target.closest('.follow-btn');
         if (button) follow(button.dataset.user);
     });
-    $('#searchInput').addEventListener('keydown', async event => {
-        if (event.key !== 'Enter') return;
-        const q = event.currentTarget.value.trim();
-        if (q.length < 2) return;
-        try {
-            const data = await api(`/search?q=${encodeURIComponent(q)}`);
-            renderPosts([]);
-            feed.innerHTML = data.data.length ? data.data.map(user => `<div class="post" style="grid-template-columns:48px 1fr"><img class="avatar" src="${escapeHtml(avatarFor(user.display_name, user.avatar_url))}" alt=""><div><strong>${escapeHtml(user.display_name)}</strong><div class="post-user">@${escapeHtml(user.username)}</div><button class="follow-btn" data-user="${escapeHtml(user.username)}">Ikuti</button></div></div>`).join('') : '<div class="empty">Pengguna tidak ditemukan.</div>';
-        } catch (error) {
-            notify(error.message);
-        }
+    $('#searchInput').addEventListener('input', event => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => realtimeSearch(event.target.value), 250);
+    });
+    $('#trendingContainer').addEventListener('click', event => {
+        const button = event.target.closest('[data-trending-tag]');
+        if (button) loadHashtag(button.dataset.trendingTag);
     });
     document.querySelectorAll('.nav-btn').forEach(button => button.addEventListener('click', () => {
         document.querySelectorAll('.nav-btn').forEach(item => item.classList.remove('active'));
@@ -590,8 +655,9 @@
     });
 
     restoreSession().finally(() => {
-        loadPosts(state.token ? '/feed' : '/posts');
+        loadPosts('/posts');
         loadSuggestions();
+        loadTrending();
     });
 })();
 </script>

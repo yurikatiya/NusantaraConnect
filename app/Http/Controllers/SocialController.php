@@ -190,6 +190,30 @@ class SocialController extends Controller
         ]);
     }
 
+    public function realtimeSearch(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'q' => ['required', 'string', 'min:2', 'max:50'],
+        ]);
+
+        $query = trim($data['q']);
+        $users = User::where('username', 'like', $query.'%')
+            ->orWhere('display_name', 'like', '%'.$query.'%')
+            ->limit(8)
+            ->get();
+        $posts = Post::where('text', 'like', '%'.$query.'%')
+            ->orWhere('hashtags', 'like', '%'.$query.'%')
+            ->orderByDesc('created_at')
+            ->limit(10)
+            ->get();
+
+        return response()->json([
+            'query' => $query,
+            'users' => $users->map(fn (User $user) => ApiResources::user($user))->all(),
+            'posts' => $posts->map(fn (Post $post) => ApiResources::post($post))->all(),
+        ]);
+    }
+
     public function notifications(Request $request): JsonResponse
     {
         $user = $request->attributes->get('auth_user');
