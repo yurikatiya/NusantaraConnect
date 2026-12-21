@@ -22,7 +22,7 @@
         body { margin: 0; background: var(--bg); color: var(--text); font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif; }
         button, input, textarea { font: inherit; }
         button { cursor: pointer; }
-        .app { display: grid; grid-template-columns: minmax(0, 760px) 340px; width: 100%; max-width: 1100px; min-height: 100vh; margin: auto; }
+        .app { display: grid; grid-template-columns: minmax(0, 1fr) 340px; width: 100%; max-width: none; min-height: 100vh; margin: 0; }
         .left, .right { position: sticky; top: 0; height: 100vh; padding: 28px 18px; }
         .left { position: fixed; z-index: 40; left: 50%; bottom: 22px; top: auto; height: auto; display: flex; flex-direction: row; align-items: center; gap: 8px; width: max-content; padding: 8px; transform: translateX(-50%); border: 1px solid rgba(0,0,0,.08); border-radius: 999px; background: rgba(255,255,255,.92); box-shadow: 0 14px 45px rgba(0,0,0,.18); backdrop-filter: blur(18px); }
         .right { border-left: 1px solid var(--line); overflow-y: auto; }
@@ -760,6 +760,9 @@
             setTimeout(() => pageSearchInput.focus(), 50);
         }
         if (view === 'notifications') {
+            state.searchPage = false;
+            $('#pageTitle').textContent = 'Notifikasi';
+            $('#genericTabs').style.display = 'none';
             if (!state.token) return openAuth('login');
             api('/notifications').then(data => {
                 feed.innerHTML = data.data.map(n => `<div class="post" style="grid-template-columns:48px 1fr"><img class="avatar" src="${escapeHtml(avatarFor(n.actor?.display_name, n.actor?.avatar_url))}" alt=""><div><strong>${escapeHtml(n.actor?.display_name || 'Pengguna')}</strong> melakukan <b>${escapeHtml(n.type)}</b><div class="post-time">${timeAgo(n.created_at)}</div></div></div>`).join('') || '<div class="empty">Belum ada notifikasi.</div>';
