@@ -196,8 +196,11 @@ Semua endpoint berada di `/api`.
 | DELETE | `/posts/{id}` | Ya | Hapus post milik sendiri |
 | POST | `/posts/{id}/like` | Ya | Like post |
 | DELETE | `/posts/{id}/like` | Ya | Hapus like |
+| POST | `/posts/{id}/share` | Tidak | Tambah share counter |
+| POST | `/posts/{id}/repost` | Ya | Toggle posting ulang / batal repost |
 | GET | `/posts/{id}/comments` | Tidak | Daftar komentar |
 | POST | `/posts/{id}/comments` | Ya | Tambah komentar |
+| POST | `/comments/{id}/like` | Ya | Toggle like komentar |
 | GET | `/feed` | Ya | Feed mengikuti + post sendiri |
 | POST | `/users/{username}/follow` | Ya | Follow |
 | DELETE | `/users/{username}/follow` | Ya | Unfollow |

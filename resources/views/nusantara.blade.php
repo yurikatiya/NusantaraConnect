@@ -70,6 +70,11 @@
         .action { display: flex; align-items: center; gap: 7px; border: 0; background: transparent; color: inherit; padding: 8px 0; }
         .action:hover { color: var(--brand); }
         .action.liked { color: var(--danger); }
+        .action.reposted { color: var(--brand); }
+        .action.liked .action-icon,
+        .comment-action-button.liked .action-icon { fill: currentColor; }
+        .action-icon { width: 21px; height: 21px; display: block; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+        .action-icon.filled { fill: currentColor; stroke: currentColor; }
         .latest-comments { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: #f6f8f9; font-size: 13px; }
         .latest-comment { margin: 6px 0; }
         .latest-comment strong { margin-right: 5px; }
@@ -116,6 +121,12 @@
         .comment-text { background: #f5f7f8; padding: 10px 12px; border-radius: 14px; }
         .comment-form { display: flex; gap: 8px; margin-top: 18px; }
         .comment-form input { flex: 1; border: 1px solid var(--line); border-radius: 999px; padding: 11px 14px; outline: 0; }
+        .comment-row { display: grid; grid-template-columns: 38px 1fr; gap: 9px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+        .comment-row.reply { margin-left: 42px; border-left: 2px solid var(--line); padding-left: 12px; }
+        .comment-meta { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+        .comment-actions { display: flex; gap: 16px; margin-top: 8px; }
+        .comment-action-button { border: 0; background: transparent; color: var(--muted); padding: 0; display: inline-flex; align-items: center; gap: 5px; }
+        .comment-action-button.liked { color: var(--danger); }
         .toast { position: fixed; z-index: 80; left: 50%; bottom: 25px; transform: translate(-50%, 30px); opacity: 0; padding: 12px 18px; border-radius: 999px; color: white; background: #17202a; transition: .25s; }
         .toast.show { opacity: 1; transform: translate(-50%, 0); }
         .empty { padding: 50px 20px; text-align: center; color: var(--muted); }
@@ -272,7 +283,7 @@
 
 <script>
 (() => {
-    const state = { token: localStorage.getItem('nc_token'), user: null, posts: [], activePost: null, authMode: 'login', location: null, searchPage: false, profileData: null, profileTab: 'posts' };
+    const state = { token: localStorage.getItem('nc_token'), user: null, posts: [], activePost: null, replyToCommentId: null, replyToUsername: null, authMode: 'login', location: null, searchPage: false, profileData: null, profileTab: 'posts' };
     const $ = (selector) => document.querySelector(selector);
     const feed = $('#feed');
     const toast = $('#toast');
@@ -281,8 +292,10 @@
     async function repostPost(postId) {
         if (!state.token) return openAuth('login');
         try {
-            await api(`/posts/${postId}/repost`, { method: 'POST' });
-            notify('Postingan berhasil diulang!');
+            const data = await api(`/posts/${postId}/repost`, { method: 'POST' });
+            const button = document.querySelector(`.repost-action[data-id="${postId}"]`);
+            button?.classList.toggle('reposted', data.reposted);
+            notify(data.message);
         } catch (error) {
             notify(error.message);
         }
@@ -401,6 +414,17 @@
         return `${Math.floor(seconds / 86400)}h`;
     }
 
+    function actionIcon(name) {
+        const icons = {
+            comment: '<svg class="action-icon" viewBox="0 0 24 24"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3 1.7-5.1A7 7 0 0 1 3 12V8a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4Z"/></svg>',
+            like: '<svg class="action-icon" viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z"/></svg>',
+            repost: '<svg class="action-icon" viewBox="0 0 24 24"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>',
+            share: '<svg class="action-icon" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.7 6.6-4.4M8.7 13.3l6.6 4.4"/></svg>',
+        };
+
+        return icons[name] || '';
+    }
+
     function renderPosts(posts) {
         state.posts = posts;
         if (!posts.length) {
@@ -417,10 +441,10 @@
                     ${post.location?.coordinates ? `<div class="location">⌖ ${post.location.name || `${post.location.coordinates[1].toFixed(3)}, ${post.location.coordinates[0].toFixed(3)}`}</div>` : ''}
                     ${post.latest_comments?.length ? `<div class="latest-comments">${post.latest_comments.slice(-3).map(c => `<div class="latest-comment"><strong>@${escapeHtml(c.author?.username || 'user')}</strong>${escapeHtml(c.text)}</div>`).join('')}</div>` : ''}
                     <div class="post-actions">
-                        <button class="action comment-action" data-id="${post.id}">◯ <span>${post.counters?.comments || 0}</span></button>
-                        <button class="action" data-id="${post.id}">↻ <span>0</span></button>
-                        <button class="action like-action" data-id="${post.id}">♡ <span>${post.counters?.likes || 0}</span></button>
-                        <button class="action repost-action" data-id="${post.id}">↻ <span>Posting Ulang</span></button>
+                        <button class="action like-action" data-id="${post.id}" aria-label="Like">${actionIcon('like')}<span>${post.counters?.likes || 0}</span></button>
+                        <button class="action comment-action" data-id="${post.id}" aria-label="Komentar">${actionIcon('comment')}<span>${post.counters?.comments || 0}</span></button>
+                        <button class="action repost-action" data-id="${post.id}" aria-label="Posting ulang">${actionIcon('repost')}<span>${post.counters?.shares || 0}</span></button>
+                        <button class="action share-action" data-id="${post.id}" aria-label="Bagikan">${actionIcon('share')}<span>${post.counters?.shares || 0}</span></button>
                     </div>
                 </div>
             </article>`).join('');
@@ -587,14 +611,45 @@
 
     async function openComments(postId) {
         state.activePost = postId;
+        state.replyToCommentId = null;
+        state.replyToUsername = null;
         $('#commentDrawer').classList.add('open');
         $('#commentList').innerHTML = '<div class="empty">Memuat komentar...</div>';
+        $('#commentInput').placeholder = 'Tulis komentar...';
         try {
             const data = await api(`/posts/${postId}/comments`);
-            $('#commentList').innerHTML = data.data.length ? data.data.map(comment => `
-                <div class="comment"><img class="avatar" src="${escapeHtml(avatarFor(comment.author?.display_name || comment.author?.username, comment.author?.avatar_url))}" alt=""><div><strong>@${escapeHtml(comment.author?.username || 'user')}</strong><div class="comment-text">${escapeHtml(comment.text)}</div></div></div>`).join('') : '<div class="empty">Belum ada komentar.</div>';
+            $('#commentList').innerHTML = data.data.length ? data.data.map(comment => renderComment(comment)).join('') : '<div class="empty">Belum ada komentar.</div>';
         } catch (error) {
             $('#commentList').innerHTML = `<div class="empty">${escapeHtml(error.message)}</div>`;
+        }
+    }
+
+    function renderComment(comment, isReply = false) {
+        const replies = (comment.replies || []).map(reply => renderComment(reply, true)).join('');
+        return `
+            <div class="comment-row ${isReply ? 'reply' : ''}" data-comment-id="${comment.id}">
+                <img class="avatar" src="${escapeHtml(avatarFor(comment.author?.display_name || comment.author?.username, comment.author?.avatar_url))}" alt="">
+                <div>
+                    <div class="comment-meta"><strong>@${escapeHtml(comment.author?.username || 'user')}</strong><span class="post-time">${timeAgo(comment.created_at)}</span></div>
+                    <div class="comment-text">${escapeHtml(comment.text)}</div>
+                    <div class="comment-actions">
+                        <button class="comment-action-button comment-like" data-comment-id="${comment.id}" aria-label="Like komentar">${actionIcon('like')}<span>${comment.counters?.likes || 0}</span></button>
+                        <button class="comment-action-button comment-reply" data-comment-id="${comment.id}" data-username="${escapeHtml(comment.author?.username || 'user')}">Balas</button>
+                    </div>
+                    ${replies}
+                </div>
+            </div>`;
+    }
+
+    async function toggleCommentLike(commentId, button) {
+        if (!state.token) return openAuth('login');
+        try {
+            const data = await api(`/comments/${commentId}/like`, { method: 'POST' });
+            button.classList.toggle('liked', data.liked);
+            const count = button.querySelector('span');
+            if (count) count.textContent = Math.max(0, Number(count.textContent) + (data.liked ? 1 : -1));
+        } catch (error) {
+            notify(error.message);
         }
     }
 
@@ -602,8 +657,17 @@
         event.preventDefault();
         if (!state.token) return openAuth('login');
         try {
-            await api(`/posts/${state.activePost}/comments`, { method: 'POST', body: JSON.stringify({ text: $('#commentInput').value }) });
+            await api(`/posts/${state.activePost}/comments`, {
+                method: 'POST',
+                body: JSON.stringify({
+                    text: $('#commentInput').value,
+                    parent_comment_id: state.replyToCommentId,
+                }),
+            });
             $('#commentInput').value = '';
+            state.replyToCommentId = null;
+            state.replyToUsername = null;
+            $('#commentInput').placeholder = 'Tulis komentar...';
             openComments(state.activePost);
             loadPosts();
             notify('Komentar berhasil ditambahkan!');
@@ -615,13 +679,31 @@
     async function toggleLike(postId) {
         if (!state.token) return openAuth('login');
         const button = document.querySelector(`.like-action[data-id="${postId}"]`);
-        const liked = button.classList.toggle('liked');
         try {
-            await api(`/posts/${postId}/like`, { method: liked ? 'POST' : 'DELETE' });
-            loadPosts();
+            const data = await api(`/posts/${postId}/like`, { method: 'POST' });
+            button?.classList.toggle('liked', data.liked);
+            const count = button?.querySelector('span');
+            if (count) count.textContent = Math.max(0, Number(count.textContent) + (data.liked ? 1 : -1));
         } catch (error) {
-            button.classList.toggle('liked');
             notify(error.message);
+        }
+    }
+
+    async function sharePost(postId) {
+        try {
+            const data = await api(`/posts/${postId}/share`, { method: 'POST' });
+            const url = new URL(`/?post=${postId}`, window.location.origin).href;
+            const button = document.querySelector(`.share-action[data-id="${postId}"]`);
+            const count = button?.querySelector('span');
+            if (count) count.textContent = Number(count.textContent) + 1;
+            if (navigator.share) {
+                await navigator.share({ title: 'NusantaraConnect', text: 'Lihat postingan ini', url });
+            } else if (navigator.clipboard) {
+                await navigator.clipboard.writeText(url);
+                notify('Link postingan disalin.');
+            }
+        } catch (error) {
+            if (error.name !== 'AbortError') notify(error.message);
         }
     }
 
@@ -709,12 +791,25 @@
         const editProfileButton = event.target.closest('[data-edit-profile]');
         const repostButton = event.target.closest('.repost-action');
         const profileTabButton = event.target.closest('[data-profile-tab]');
+        const shareButton = event.target.closest('.share-action');
         if (comment) openComments(comment.dataset.id);
         if (like) toggleLike(like.dataset.id);
         if (followButton) follow(followButton.dataset.user);
         if (editProfileButton) openEditProfile();
         if (repostButton) repostPost(repostButton.dataset.id);
         if (profileTabButton) renderProfileTab(profileTabButton.dataset.profileTab);
+        if (shareButton) sharePost(shareButton.dataset.id);
+    });
+    $('#commentList').addEventListener('click', event => {
+        const likeButton = event.target.closest('.comment-like');
+        const replyButton = event.target.closest('.comment-reply');
+        if (likeButton) toggleCommentLike(likeButton.dataset.commentId, likeButton);
+        if (replyButton) {
+            state.replyToCommentId = replyButton.dataset.commentId;
+            state.replyToUsername = replyButton.dataset.username;
+            $('#commentInput').placeholder = `Balas @${state.replyToUsername}...`;
+            $('#commentInput').focus();
+        }
     });
     $('#suggestions').addEventListener('click', event => {
         const button = event.target.closest('.follow-btn');

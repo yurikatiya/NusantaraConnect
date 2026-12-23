@@ -64,6 +64,12 @@ final class ApiResources
             'post_id' => (string) $comment->post_id,
             'author' => $comment->author,
             'text' => $comment->text,
+            'parent_comment_id' => $comment->parent_comment_id
+                ? (string) $comment->parent_comment_id
+                : null,
+            'counters' => $comment->counters ?? [
+                'likes' => 0,
+            ],
             'created_at' => self::iso($comment->created_at),
         ];
     }

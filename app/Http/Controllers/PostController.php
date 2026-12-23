@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Comment;
+use App\Models\CommentLike;
 use App\Models\Like;
 use App\Models\Notification;
 use App\Models\Post;
@@ -148,8 +149,24 @@ class PostController extends Controller
 
         abort_if(! $original, 404, 'Post tidak ditemukan.');
 
+        $userId = MongoIds::parse((string) $user->_id);
+        $originalId = MongoIds::parse((string) $original->_id);
+        $existingRepost = Post::where('author_id', $userId)
+            ->where('repost_of', $originalId)
+            ->first();
+
+        if ($existingRepost) {
+            $existingRepost->delete();
+            User::where('_id', $userId)->decrement('stats.posts_count');
+
+            return response()->json([
+                'message' => 'Postingan ulang dibatalkan.',
+                'reposted' => false,
+            ]);
+        }
+
         $repost = Post::create([
-            'author_id' => MongoIds::parse((string) $user->_id),
+            'author_id' => $userId,
             'author' => [
                 'id' => (string) $user->_id,
                 'username' => $user->username,
@@ -161,7 +178,7 @@ class PostController extends Controller
             'hashtags' => $original->hashtags ?? [],
             'location' => $original->location,
             'latest_comments' => [],
-            'repost_of' => MongoIds::parse((string) $original->_id),
+            'repost_of' => $originalId,
             'original_author' => $original->author,
             'counters' => [
                 'likes' => 0,
@@ -170,11 +187,12 @@ class PostController extends Controller
             ],
         ]);
 
-        User::where('_id', MongoIds::parse((string) $user->_id))->increment('stats.posts_count');
+        User::where('_id', $userId)->increment('stats.posts_count');
 
         return response()->json([
             'message' => 'Postingan berhasil diulang.',
             'post' => ApiResources::post($repost),
+            'reposted' => true,
         ], 201);
     }
 
@@ -185,6 +203,20 @@ class PostController extends Controller
         $post = Post::find(MongoIds::parse($id));
 
         abort_if(! $post, 404, 'Post tidak ditemukan.');
+
+        $existingLike = Like::where('post_id', MongoIds::parse((string) $post->_id))
+            ->where('user_id', $userId)
+            ->first();
+
+        if ($existingLike) {
+            $existingLike->delete();
+            Post::where('_id', $post->_id)->decrement('counters.likes');
+
+            return response()->json([
+                'message' => 'Like dihapus.',
+                'liked' => false,
+            ]);
+        }
 
         try {
             Like::create([
@@ -201,7 +233,10 @@ class PostController extends Controller
             $this->notify($post, $user, 'like');
         }
 
-        return response()->json(['message' => 'Post disukai.']);
+        return response()->json([
+            'message' => 'Post disukai.',
+            'liked' => true,
+        ]);
     }
 
     public function unlike(Request $request, string $id): JsonResponse
@@ -230,12 +265,26 @@ class PostController extends Controller
         abort_if(! $post, 404, 'Post tidak ditemukan.');
 
         $comments = Comment::where('post_id', MongoIds::parse((string) $post->_id))
+            ->whereNull('parent_comment_id')
             ->orderByDesc('created_at')
             ->limit(50)
             ->get();
 
         return response()->json([
-            'data' => $comments->map(fn (Comment $comment) => ApiResources::comment($comment))->all(),
+            'data' => $comments->map(function (Comment $comment): array {
+                $resource = ApiResources::comment($comment);
+                $resource['replies'] = Comment::where(
+                    'parent_comment_id',
+                    MongoIds::parse((string) $comment->_id)
+                )
+                    ->orderBy('created_at')
+                    ->limit(20)
+                    ->get()
+                    ->map(fn (Comment $reply) => ApiResources::comment($reply))
+                    ->all();
+
+                return $resource;
+            })->all(),
         ]);
     }
 
@@ -243,6 +292,7 @@ class PostController extends Controller
     {
         $data = $request->validate([
             'text' => ['required', 'string', 'max:280'],
+            'parent_comment_id' => ['nullable', 'string'],
         ]);
 
         $user = $request->attributes->get('auth_user');
@@ -250,6 +300,16 @@ class PostController extends Controller
         $post = Post::find(MongoIds::parse($id));
 
         abort_if(! $post, 404, 'Post tidak ditemukan.');
+
+        $parentCommentId = null;
+        if (! empty($data['parent_comment_id'])) {
+            $parentCommentId = MongoIds::parse($data['parent_comment_id']);
+            $parentComment = Comment::where('_id', $parentCommentId)
+                ->where('post_id', MongoIds::parse((string) $post->_id))
+                ->first();
+
+            abort_if(! $parentComment, 404, 'Komentar induk tidak ditemukan.');
+        }
 
         $comment = Comment::create([
             'post_id' => MongoIds::parse((string) $post->_id),
@@ -261,6 +321,10 @@ class PostController extends Controller
                 'avatar_url' => $user->avatar_url,
             ],
             'text' => trim($data['text']),
+            'parent_comment_id' => $parentCommentId,
+            'counters' => [
+                'likes' => 0,
+            ],
         ]);
 
         $embeddedComment = [
@@ -270,17 +334,19 @@ class PostController extends Controller
             'created_at' => new UTCDateTime($comment->created_at),
         ];
 
+        $postUpdate = ['$inc' => ['counters.comments' => 1]];
+        if (! $parentCommentId) {
+            $postUpdate['$push'] = [
+                'latest_comments' => [
+                    '$each' => [$embeddedComment],
+                    '$slice' => -3,
+                ],
+            ];
+        }
+
         DB::connection('mongodb')->getMongoDB()->selectCollection('posts')->updateOne(
             ['_id' => MongoIds::parse((string) $post->_id)],
-            [
-                '$push' => [
-                    'latest_comments' => [
-                        '$each' => [$embeddedComment],
-                        '$slice' => -3,
-                    ],
-                ],
-                '$inc' => ['counters.comments' => 1],
-            ]
+            $postUpdate
         );
 
         if (! MongoIds::equals($post->author_id, $userId)) {
@@ -291,6 +357,60 @@ class PostController extends Controller
             'message' => 'Komentar ditambahkan.',
             'comment' => ApiResources::comment($comment),
         ], 201);
+    }
+
+    public function likeComment(Request $request, string $id): JsonResponse
+    {
+        $user = $request->attributes->get('auth_user');
+        $userId = MongoIds::parse((string) $user->_id);
+        $commentId = MongoIds::parse($id);
+        $comment = Comment::find($commentId);
+
+        abort_if(! $comment, 404, 'Komentar tidak ditemukan.');
+
+        $existingLike = CommentLike::where('comment_id', $commentId)
+            ->where('user_id', $userId)
+            ->first();
+
+        if ($existingLike) {
+            $existingLike->delete();
+            Comment::where('_id', $commentId)->decrement('counters.likes');
+
+            return response()->json([
+                'message' => 'Like komentar dihapus.',
+                'liked' => false,
+            ]);
+        }
+
+        try {
+            CommentLike::create([
+                'comment_id' => $commentId,
+                'user_id' => $userId,
+            ]);
+        } catch (BulkWriteException) {
+            return response()->json(['message' => 'Komentar sudah disukai.'], 409);
+        }
+
+        Comment::where('_id', $commentId)->increment('counters.likes');
+
+        return response()->json([
+            'message' => 'Komentar disukai.',
+            'liked' => true,
+        ]);
+    }
+
+    public function share(Request $request, string $id): JsonResponse
+    {
+        $post = Post::find(MongoIds::parse($id));
+
+        abort_if(! $post, 404, 'Post tidak ditemukan.');
+
+        Post::where('_id', $post->_id)->increment('counters.shares');
+
+        return response()->json([
+            'message' => 'Post dibagikan.',
+            'url' => url('/?post='.$id),
+        ]);
     }
 
     private function hashtags(string $text, array $provided): array

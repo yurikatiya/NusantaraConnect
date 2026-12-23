@@ -15,6 +15,7 @@ Route::get('/posts', [PostController::class, 'index']);
 Route::get('/posts/{id}', [PostController::class, 'show']);
 Route::get('/posts/{id}/comments', [PostController::class, 'comments']);
 Route::get('/posts/hashtag/{tag}', [PostController::class, 'hashtag']);
+Route::post('/posts/{id}/share', [PostController::class, 'share']);
 Route::get('/users/{username}', [SocialController::class, 'profile']);
 Route::get('/search/realtime', [SocialController::class, 'realtimeSearch']);
 Route::get('/search', [SocialController::class, 'search']);
@@ -39,6 +40,7 @@ Route::middleware('auth.token')->group(function (): void {
     Route::post('/posts/{id}/repost', [PostController::class, 'repost']);
     Route::delete('/posts/{id}/like', [PostController::class, 'unlike']);
     Route::post('/posts/{id}/comments', [PostController::class, 'addComment']);
+    Route::post('/comments/{id}/like', [PostController::class, 'likeComment']);
 
     Route::get('/notifications', [SocialController::class, 'notifications']);
     Route::patch('/notifications/{id}/read', [SocialController::class, 'markNotificationRead']);

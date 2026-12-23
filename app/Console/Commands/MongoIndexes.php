@@ -53,6 +53,10 @@ class MongoIndexes extends Command
             ['follower_id' => 1, 'following_id' => 1],
             ['unique' => true, 'name' => 'follow_unique']
         );
+        $database->selectCollection('posts')->createIndex(
+            ['author_id' => 1, 'repost_of' => 1],
+            ['unique' => true, 'name' => 'repost_unique', 'partialFilterExpression' => ['repost_of' => ['$exists' => true]]]
+        );
         $database->selectCollection('follows')->createIndex(
             ['following_id' => 1, 'created_at' => -1],
             ['name' => 'followers_timeline']
@@ -70,6 +74,15 @@ class MongoIndexes extends Command
         $database->selectCollection('comments')->createIndex(
             ['post_id' => 1, 'created_at' => -1],
             ['name' => 'post_comments']
+        );
+        $database->selectCollection('comments')->createIndex(
+            ['parent_comment_id' => 1, 'created_at' => -1],
+            ['name' => 'comment_replies']
+        );
+
+        $database->selectCollection('comment_likes')->createIndex(
+            ['comment_id' => 1, 'user_id' => 1],
+            ['unique' => true, 'name' => 'comment_like_unique']
         );
 
         $database->selectCollection('notifications')->createIndex(
