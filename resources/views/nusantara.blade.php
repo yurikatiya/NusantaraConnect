@@ -22,7 +22,7 @@
         body { margin: 0; background: var(--bg); color: var(--text); font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif; }
         button, input, textarea { font: inherit; }
         button { cursor: pointer; }
-        .app { display: grid; grid-template-columns: minmax(0, 1fr) 340px; width: 100%; max-width: none; min-height: 100vh; margin: 0; }
+        .app { display: grid; grid-template-columns: minmax(0, 760px) 340px; width: 100%; max-width: 1100px; min-height: 100vh; margin: auto; }
         .left, .right { position: sticky; top: 0; height: 100vh; padding: 28px 18px; }
         .left { position: fixed; z-index: 40; left: 50%; bottom: 22px; top: auto; height: auto; display: flex; flex-direction: row; align-items: center; gap: 8px; width: max-content; padding: 8px; transform: translateX(-50%); border: 1px solid rgba(0,0,0,.08); border-radius: 999px; background: rgba(255,255,255,.92); box-shadow: 0 14px 45px rgba(0,0,0,.18); backdrop-filter: blur(18px); }
         .right { border-left: 1px solid var(--line); overflow-y: auto; }
